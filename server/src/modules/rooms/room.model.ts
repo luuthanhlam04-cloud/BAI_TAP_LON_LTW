@@ -34,7 +34,10 @@ const roomSchema = new Schema<IRoom>(
     area: {
       type: Number,
       required: true,
-      min: 0,
+      validate: {
+        validator: (value: number) => Number.isFinite(value) && value > 0,
+        message: 'Room area must be greater than 0',
+      },
     },
     rentPrice: {
       type: Number,

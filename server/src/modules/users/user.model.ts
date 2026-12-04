@@ -1,6 +1,7 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
+import type { UserRole } from '../../types/express';
 
-export type UserRole = 'OWNER' | 'TENANT';
+export type { UserRole };
 
 export interface IUser extends Document {
   _id: mongoose.Types.ObjectId;
@@ -13,6 +14,11 @@ export interface IUser extends Document {
   mustChangePassword: boolean;
   createdAt: Date;
   updatedAt: Date;
+}
+
+function stripPasswordHash(_doc: unknown, ret: Record<string, unknown>) {
+  delete ret.passwordHash;
+  return ret;
 }
 
 const userSchema = new Schema<IUser>(
@@ -58,6 +64,8 @@ const userSchema = new Schema<IUser>(
   {
     timestamps: true,
     collection: 'users',
+    toJSON: { transform: stripPasswordHash },
+    toObject: { transform: stripPasswordHash },
   }
 );
 

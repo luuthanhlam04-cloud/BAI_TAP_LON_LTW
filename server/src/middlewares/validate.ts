@@ -1,30 +1,39 @@
 import { Request, Response, NextFunction, RequestHandler } from 'express';
-import { ZodTypeAny, ZodError } from 'zod';
+import { z } from 'zod';
 import { AppError } from '../utils/AppError';
 import { ERROR_CODES } from '../utils/errorCodes';
 
 interface ValidationSchemas {
-  body?: ZodTypeAny;
-  query?: ZodTypeAny;
-  params?: ZodTypeAny;
+  body?: z.ZodType;
+  query?: z.ZodType;
+  params?: z.ZodType;
 }
 
 const PROHIBITED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_INSPECTION_DEPTH = 20;
 
 /**
  * Chặn các key chứa toán tử MongoDB ($gt, $ne, $where, ...), dot-notation
  * hoặc prototype pollution key trước khi dữ liệu đi vào tầng service/database (Handbook §16).
  */
-function hasProhibitedMongoOperator(value: unknown): boolean {
+function hasProhibitedMongoOperator(value: unknown, depth = 0): boolean {
+  if (depth > MAX_INSPECTION_DEPTH) {
+    return true;
+  }
   if (Array.isArray(value)) {
-    return value.some(hasProhibitedMongoOperator);
+    return value.some((item) => hasProhibitedMongoOperator(item, depth + 1));
   }
   if (value !== null && typeof value === 'object') {
     for (const key of Object.keys(value as Record<string, unknown>)) {
       if (key.startsWith('$') || key.includes('.') || PROHIBITED_KEYS.has(key)) {
         return true;
       }
-      if (hasProhibitedMongoOperator((value as Record<string, unknown>)[key])) {
+      if (
+        hasProhibitedMongoOperator(
+          (value as Record<string, unknown>)[key],
+          depth + 1
+        )
+      ) {
         return true;
       }
     }
@@ -44,7 +53,7 @@ export function validate(schemas: ValidationSchemas): RequestHandler {
           new AppError(
             400,
             ERROR_CODES.VALIDATION_ERROR,
-            'Prohibited query operator detected in request'
+            'Prohibited query operator or nesting depth detected in request'
           )
         );
       }
@@ -63,9 +72,6 @@ export function validate(schemas: ValidationSchemas): RequestHandler {
 
       return next();
     } catch (error) {
-      if (error instanceof ZodError) {
-        return next(error);
-      }
       return next(error);
     }
   };

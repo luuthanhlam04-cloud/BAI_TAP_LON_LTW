@@ -7,7 +7,11 @@ import { env } from '../config/env';
 interface MongoDuplicateError extends Error {
   code?: number;
   keyPattern?: Record<string, unknown>;
-  keyValue?: Record<string, unknown>;
+}
+
+interface BodyParserLikeError extends Error {
+  type?: string;
+  status?: number;
 }
 
 interface MulterLikeError extends Error {
@@ -33,7 +37,31 @@ export function errorHandler(
     return;
   }
 
-  // 2. Zod validation error
+  // 2. Malformed JSON / oversized payload from express.json()
+  const bodyErr = err as BodyParserLikeError;
+  if (bodyErr?.type === 'entity.parse.failed') {
+    res.status(400).json({
+      success: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Malformed JSON request body',
+      },
+    });
+    return;
+  }
+
+  if (bodyErr?.type === 'entity.too.large') {
+    res.status(400).json({
+      success: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Request payload is too large',
+      },
+    });
+    return;
+  }
+
+  // 3. Zod validation error
   if (err instanceof ZodError) {
     const details: ErrorDetail[] = err.issues.map((issue) => ({
       field: issue.path.join('.'),
@@ -50,7 +78,7 @@ export function errorHandler(
     return;
   }
 
-  // 3. MongoDB duplicate key (E11000)
+  // 4. MongoDB duplicate key (E11000)
   const mongoErr = err as MongoDuplicateError;
   if (mongoErr && mongoErr.code === 11000) {
     const keys = mongoErr.keyPattern ? Object.keys(mongoErr.keyPattern) : [];
@@ -84,7 +112,7 @@ export function errorHandler(
     return;
   }
 
-  // 4. Mongoose CastError / ValidationError
+  // 5. Mongoose CastError / ValidationError — sanitize message (never expose internal schema)
   if (err instanceof Error && err.name === 'CastError') {
     res.status(400).json({
       success: false,
@@ -101,29 +129,35 @@ export function errorHandler(
       success: false,
       error: {
         code: ERROR_CODES.VALIDATION_ERROR,
-        message: err.message || 'Database validation failed',
+        message: 'Database validation failed',
       },
     });
     return;
   }
 
-  // 5. Multer errors
+  // 6. Multer errors
   const multerErr = err as MulterLikeError;
   if (multerErr && multerErr.name === 'MulterError') {
-    const isTooLarge = multerErr.code === 'LIMIT_FILE_SIZE';
+    let code: string = ERROR_CODES.UPLOAD_INVALID_TYPE;
+    if (multerErr.code === 'LIMIT_FILE_SIZE') {
+      code = ERROR_CODES.UPLOAD_FILE_TOO_LARGE;
+    } else if (
+      multerErr.code === 'LIMIT_FILE_COUNT' ||
+      multerErr.code === 'LIMIT_UNEXPECTED_FILE'
+    ) {
+      code = ERROR_CODES.VALIDATION_ERROR;
+    }
     res.status(400).json({
       success: false,
       error: {
-        code: isTooLarge
-          ? ERROR_CODES.UPLOAD_FILE_TOO_LARGE
-          : ERROR_CODES.UPLOAD_INVALID_TYPE,
+        code,
         message: multerErr.message,
       },
     });
     return;
   }
 
-  // 6. Unexpected error — never leak stack trace or internal DB details
+  // 7. Unexpected error — never leak stack trace or internal DB details
   if (env.NODE_ENV !== 'test') {
     console.error('[UnhandledError]', err);
   }

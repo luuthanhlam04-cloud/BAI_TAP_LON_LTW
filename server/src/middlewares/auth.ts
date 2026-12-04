@@ -3,13 +3,14 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { AppError } from '../utils/AppError';
 import { ERROR_CODES } from '../utils/errorCodes';
+import { isValidObjectId } from '../utils/objectId';
 import { AuthTokenPayload, UserRole } from '../types/express';
 import { UserModel } from '../modules/users/user.model';
 
 /**
  * Xác thực JWT từ header `Authorization: Bearer <token>`.
- * Đồng thời kiểm tra trạng thái tài khoản (`isActive`) và cờ `mustChangePassword`
- * theo Handbook V1.1.1 §15.1 & §8.7.
+ * Đồng thời kiểm tra định dạng ObjectId của `sub`, trạng thái tài khoản (`isActive`)
+ * và cờ `mustChangePassword` theo Handbook V1.1.1 §15.1 & §8.7.
  */
 export async function authenticate(
   req: Request,
@@ -37,7 +38,9 @@ export async function authenticate(
 
     let decoded: AuthTokenPayload;
     try {
-      decoded = jwt.verify(token, env.JWT_SECRET) as AuthTokenPayload;
+      decoded = jwt.verify(token, env.JWT_SECRET, {
+        algorithms: ['HS256'],
+      }) as AuthTokenPayload;
     } catch (err) {
       if (err instanceof jwt.TokenExpiredError) {
         throw new AppError(
@@ -53,7 +56,11 @@ export async function authenticate(
       );
     }
 
-    if (!decoded.sub || (decoded.role !== 'OWNER' && decoded.role !== 'TENANT')) {
+    if (
+      typeof decoded.sub !== 'string' ||
+      !isValidObjectId(decoded.sub) ||
+      (decoded.role !== 'OWNER' && decoded.role !== 'TENANT')
+    ) {
       throw new AppError(
         401,
         ERROR_CODES.AUTH_UNAUTHORIZED,
@@ -97,6 +104,7 @@ export async function authenticate(
  * Kiểm tra quyền theo Role (OWNER | TENANT).
  * Kết hợp kiểm tra `mustChangePassword` cho Tenant đối với mọi API nghiệp vụ
  * ngoài `GET /auth/me` và `PATCH /auth/change-password` (Handbook §15.1).
+ * Lưu ý: `PATCH /auth/profile` cũng phải gắn `authorize('OWNER', 'TENANT')`.
  */
 export function authorize(...allowedRoles: UserRole[]): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction) => {
