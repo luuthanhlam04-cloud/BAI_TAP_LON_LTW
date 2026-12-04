@@ -1,16 +1,20 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express, { Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import dotenv from 'dotenv';
-
-dotenv.config();
+import { env } from './config/env';
+import { notFoundHandler } from './middlewares/notFound';
+import { errorHandler } from './middlewares/errorHandler';
+import {
+  ownerContractRouter,
+  tenantContractRouter,
+} from './modules/contracts/contract.route';
 
 const app = express();
 
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: env.CLIENT_URL,
     credentials: true,
   })
 );
@@ -24,29 +28,18 @@ app.get('/api/v1/health', (_req: Request, res: Response) => {
     message: 'OK',
     data: {
       uptime: process.uptime(),
-      env: process.env.NODE_ENV || 'development',
+      env: env.NODE_ENV,
+      timezone: 'Asia/Ho_Chi_Minh',
     },
   });
 });
 
-// 404 handler
-app.use((_req: Request, res: Response) => {
-  res.status(404).json({
-    success: false,
-    error: { code: 'NOT_FOUND', message: 'Resource not found' },
-  });
-});
+// Module routes (Tech Lead — Contract Management)
+app.use('/api/v1/contracts', ownerContractRouter);
+app.use('/api/v1/tenant/contracts', tenantContractRouter);
 
-// Centralized error handler
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  const status = err.status || err.statusCode || 500;
-  const code = err.code || 'INTERNAL_ERROR';
-  const message = err.message || 'Internal server error';
-  if (status >= 500) console.error(err);
-  res.status(status).json({
-    success: false,
-    error: { code, message, details: err.details },
-  });
-});
+// 404 & Centralized Error Handler
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;
