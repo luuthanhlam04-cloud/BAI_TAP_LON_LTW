@@ -161,7 +161,7 @@ describe('Contract Service Business Rules (Handbook §8.3, §23, §24, §34, §5
 
     expect(mockSession.withTransaction).toHaveBeenCalledTimes(1);
     expect(mockSession.endSession).toHaveBeenCalledTimes(1);
-    expect(roomFindCalls).toBe(2);
+    expect(roomFindCalls).toBe(1);
 
     const createdPayload = (
       createContractSpy.mock.calls[0][0] as unknown as Array<Record<string, unknown>>
@@ -185,7 +185,7 @@ describe('Contract Service Business Rules (Handbook §8.3, §23, §24, §34, §5
     expect(updateRoomSpy).toHaveBeenCalledWith(
       { _id: roomDoc._id, status: 'AVAILABLE' },
       { $set: { status: 'OCCUPIED' } },
-      expect.objectContaining({ new: true, session: mockSession })
+      expect.objectContaining({ returnDocument: 'after', session: mockSession })
     );
 
     expect(result.id).toBe(CONTRACT_ID);
@@ -222,7 +222,7 @@ describe('Contract Service Business Rules (Handbook §8.3, §23, §24, §34, §5
     });
   });
 
-  it('aborts transaction if tenant is deactivated concurrently before commit (TOCTOU)', async () => {
+  it('rejects creating contract for deactivated tenant inside transaction with 403 USER_INACTIVE', async () => {
     vi.spyOn(RoomModel, 'findById').mockReturnValue(
       mockChain({
         _id: new mongoose.Types.ObjectId(ROOM_ID),
@@ -242,16 +242,13 @@ describe('Contract Service Business Rules (Handbook §8.3, §23, §24, §34, §5
       }) as never
     );
     vi.spyOn(ContractModel, 'findOne').mockReturnValue(mockChain(null) as never);
-
-    let tenantLookups = 0;
-    vi.spyOn(UserModel, 'findById').mockImplementation((() => {
-      tenantLookups += 1;
-      return mockChain({
+    vi.spyOn(UserModel, 'findById').mockReturnValue(
+      mockChain({
         _id: new mongoose.Types.ObjectId(TENANT_ID),
         role: 'TENANT',
-        isActive: tenantLookups === 1, // active outside tx, deactivated inside tx!
-      });
-    }) as never);
+        isActive: false,
+      }) as never
+    );
 
     await expect(
       createContract(OWNER_ID, {
@@ -454,7 +451,7 @@ describe('Contract Service Business Rules (Handbook §8.3, §23, §24, §34, §5
     expect(roomUpdateSpy).toHaveBeenCalledWith(
       activeDoc.roomId,
       { $set: { status: 'AVAILABLE' } },
-      expect.objectContaining({ new: true, session: mockSession })
+      expect.objectContaining({ returnDocument: 'after', session: mockSession })
     );
     expect(result.status).toBe('ENDED');
   });
@@ -552,11 +549,15 @@ describe('Contract Service Business Rules (Handbook §8.3, §23, §24, §34, §5
     expect(result.meta.total).toBe(1);
   });
 
-  it('reconciles Room.status against Contract ACTIVE and reports any mismatch', async () => {
+  it('reconciles Room.status against Contract ACTIVE and reports mismatches, orphans, and duplicates', async () => {
     const room1Id = new mongoose.Types.ObjectId();
     const room2Id = new mongoose.Types.ObjectId();
+    const orphanRoomId = new mongoose.Types.ObjectId();
     const propId = new mongoose.Types.ObjectId(PROPERTY_ID);
-    const activeContractId = new mongoose.Types.ObjectId(CONTRACT_ID);
+    const activeContractId1 = new mongoose.Types.ObjectId(CONTRACT_ID);
+    const activeContractId2 = new mongoose.Types.ObjectId();
+    const orphanContractId = new mongoose.Types.ObjectId();
+    const ownerObjId = new mongoose.Types.ObjectId(OWNER_ID);
 
     vi.spyOn(PropertyModel, 'find').mockReturnValue(
       mockChain([{ _id: propId }]) as never
@@ -568,20 +569,26 @@ describe('Contract Service Business Rules (Handbook §8.3, §23, §24, §34, §5
       ]) as never
     );
     vi.spyOn(ContractModel, 'find').mockReturnValue(
-      mockChain([{ _id: activeContractId, roomId: room1Id }]) as never
+      mockChain([
+        { _id: activeContractId1, roomId: room1Id, ownerId: ownerObjId },
+        { _id: activeContractId2, roomId: room1Id, ownerId: ownerObjId }, // duplicate ACTIVE!
+        { _id: orphanContractId, roomId: orphanRoomId, ownerId: ownerObjId }, // orphan ACTIVE!
+      ]) as never
     );
 
     const report = await reconcileOwnerRoomStatuses(OWNER_ID);
 
     expect(report.isConsistent).toBe(false);
     expect(report.checkedRooms).toBe(2);
-    expect(report.activeContracts).toBe(1);
+    expect(report.activeContracts).toBe(3);
     expect(report.mismatches).toHaveLength(2);
+    expect(report.duplicateActiveRoomIds).toEqual([String(room1Id)]);
+    expect(report.orphanActiveContractIds).toEqual([String(orphanContractId)]);
     expect(report.mismatches[0]).toMatchObject({
       roomName: 'P101',
       actualRoomStatus: 'AVAILABLE',
       expectedRoomStatus: 'OCCUPIED',
-      activeContractId: String(activeContractId),
+      activeContractId: String(activeContractId1),
     });
     expect(report.mismatches[1]).toMatchObject({
       roomName: 'P102',

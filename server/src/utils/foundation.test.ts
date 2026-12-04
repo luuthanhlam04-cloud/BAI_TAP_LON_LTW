@@ -4,13 +4,28 @@ import { buildPaginationMeta } from './apiResponse';
 import { formatPeriodInVietnamTime, isValidPeriod, parseBusinessDate } from './date';
 import { ERROR_CODES } from './errorCodes';
 import { errorHandler } from '../middlewares/errorHandler';
+import { UserModel } from '../modules/users/user.model';
 
-describe('Foundation Utilities & Error Middleware (Handbook §14, §36.1)', () => {
+describe('Foundation Utilities, Models & Error Middleware (Handbook §11, §14, §36.1)', () => {
   it('interprets YYYY-MM-DD business dates in Asia/Ho_Chi_Minh (UTC+7)', () => {
     const parsed = parseBusinessDate('2026-12-01');
     // 2026-12-01 00:00:00+07:00 === 2026-11-30T17:00:00.000Z
     expect(parsed.toISOString()).toBe('2026-11-30T17:00:00.000Z');
     expect(formatPeriodInVietnamTime(parsed)).toBe('2026-12');
+  });
+
+  it('rejects impossible calendar dates (e.g. 2026-02-31) and garbage date strings', () => {
+    expect(() => parseBusinessDate('2026-02-31')).toThrow();
+    expect(() => parseBusinessDate('2026-04-31')).toThrow();
+    expect(() => parseBusinessDate('2026-13-01')).toThrow();
+    expect(() => parseBusinessDate('foo 1')).toThrow();
+    expect(() => parseBusinessDate('123')).toThrow();
+
+    // Valid leap day and ISO-8601 with explicit timezone pass
+    expect(parseBusinessDate('2024-02-29')).toBeInstanceOf(Date);
+    expect(parseBusinessDate('2026-12-01T00:00:00+07:00').toISOString()).toBe(
+      '2026-11-30T17:00:00.000Z'
+    );
   });
 
   it('validates YYYY-MM periods properly', () => {
@@ -42,6 +57,21 @@ describe('Foundation Utilities & Error Middleware (Handbook §14, §36.1)', () =
     });
   });
 
+  it('strips passwordHash from UserModel toJSON and toObject transforms', () => {
+    const userDoc = new UserModel({
+      fullName: 'Test User',
+      email: 'test@example.com',
+      phone: '0901234567',
+      passwordHash: '$2b$10$secretHashValue',
+      role: 'TENANT',
+    });
+
+    const asJson = userDoc.toJSON() as Record<string, unknown>;
+    const asObj = userDoc.toObject() as Record<string, unknown>;
+    expect(asJson.passwordHash).toBeUndefined();
+    expect(asObj.passwordHash).toBeUndefined();
+  });
+
   it('maps MongoDB duplicate key errors to stable Handbook error codes without leaking stack traces', () => {
     const jsonSpy = vi.fn();
     const statusSpy = vi.fn(() => ({ json: jsonSpy }));
@@ -60,6 +90,36 @@ describe('Foundation Utilities & Error Middleware (Handbook §14, §36.1)', () =
       error: {
         code: ERROR_CODES.CONTRACT_ALREADY_ACTIVE,
         message: 'Room already has an active contract',
+      },
+    });
+  });
+
+  it('sanitizes Mongoose ValidationError and maps malformed JSON to 400 VALIDATION_ERROR', () => {
+    const jsonSpy = vi.fn();
+    const statusSpy = vi.fn(() => ({ json: jsonSpy }));
+    const res = { status: statusSpy } as unknown as Response;
+
+    const mongooseValErr = new Error('User validation failed: secretPath is required');
+    mongooseValErr.name = 'ValidationError';
+    errorHandler(mongooseValErr, {} as Request, res, vi.fn() as NextFunction);
+    expect(statusSpy).toHaveBeenCalledWith(400);
+    expect(jsonSpy).toHaveBeenCalledWith({
+      success: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Database validation failed',
+      },
+    });
+
+    const parseErr = Object.assign(new SyntaxError('Unexpected token'), {
+      type: 'entity.parse.failed',
+    });
+    errorHandler(parseErr, {} as Request, res, vi.fn() as NextFunction);
+    expect(jsonSpy).toHaveBeenLastCalledWith({
+      success: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Malformed JSON request body',
       },
     });
   });

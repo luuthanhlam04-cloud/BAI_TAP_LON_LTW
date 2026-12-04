@@ -46,7 +46,7 @@ describe('Contract REST API Endpoints (Handbook §14, §15.1, §15.5, §16)', ()
     expect(res.body.error.code).toBe(ERROR_CODES.AUTH_UNAUTHORIZED);
   });
 
-  it('rejects expired JWT with 401 AUTH_TOKEN_EXPIRED', async () => {
+  it('rejects expired JWT with 401 AUTH_TOKEN_EXPIRED and malformed sub with 401 AUTH_UNAUTHORIZED', async () => {
     const expiredToken = signToken(OWNER_ID, 'OWNER', '-10s');
     const res = await request(app)
       .get('/api/v1/contracts')
@@ -54,6 +54,25 @@ describe('Contract REST API Endpoints (Handbook §14, §15.1, §15.5, §16)', ()
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe(ERROR_CODES.AUTH_TOKEN_EXPIRED);
+
+    const badSubToken = signToken('not-an-object-id', 'OWNER');
+    const badSubRes = await request(app)
+      .get('/api/v1/contracts')
+      .set('Authorization', `Bearer ${badSubToken}`);
+
+    expect(badSubRes.status).toBe(401);
+    expect(badSubRes.body.error.code).toBe(ERROR_CODES.AUTH_UNAUTHORIZED);
+  });
+
+  it('returns 400 VALIDATION_ERROR for malformed JSON body instead of 500', async () => {
+    const res = await request(app)
+      .post('/api/v1/contracts')
+      .set('Content-Type', 'application/json')
+      .send('{"roomId": broken-json');
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
   });
 
   it('blocks TENANT calling Owner contract endpoints with 403 AUTH_FORBIDDEN', async () => {
