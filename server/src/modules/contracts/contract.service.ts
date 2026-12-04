@@ -87,87 +87,14 @@ function serializeContract(
 
 /**
  * Workflow 2 — Tạo hợp đồng (Handbook V1.1.1 §8.3, §15.5, §23, §34, §58):
- * Thực hiện trong một MongoDB transaction:
- * 1. Đọc lại Room, Property (ownership + isActive) và Tenant (role + isActive) trong session
+ * Thực hiện toàn bộ kiểm tra nhất quán và ghi dữ liệu trong cùng một MongoDB transaction:
+ * 1. Kiểm tra Room, Property (ownership + isActive), không trùng Contract ACTIVE, và Tenant (role + isActive)
  * 2. Snapshot giá hiện tại từ Room (rentPrice, electricityUnitPrice, waterUnitPrice, serviceFee)
  * 3. Tạo Contract ACTIVE (ownerId lấy từ JWT)
  * 4. Tạo MeterReading BASELINE (period = "BASELINE", previous = 0, current = chỉ số bàn giao)
- * 5. Cập nhật Room.status thành OCCUPIED
+ * 5. Cập nhật Room.status thành OCCUPIED nguyên tử
  */
 export async function createContract(ownerId: string, input: CreateContractInput) {
-  const room = await RoomModel.findById(input.roomId).lean();
-  if (!room) {
-    throw new AppError(404, ERROR_CODES.ROOM_NOT_FOUND, 'Room not found');
-  }
-
-  const property = await PropertyModel.findById(room.propertyId).lean();
-  if (!property) {
-    throw new AppError(404, ERROR_CODES.PROPERTY_NOT_FOUND, 'Property not found');
-  }
-
-  if (String(property.ownerId) !== ownerId) {
-    throw new AppError(
-      403,
-      ERROR_CODES.PROPERTY_FORBIDDEN,
-      'You do not have permission to create a contract for this property'
-    );
-  }
-
-  if (!property.isActive) {
-    throw new AppError(
-      409,
-      ERROR_CODES.ROOM_NOT_AVAILABLE,
-      'Property is inactive; cannot create a new contract'
-    );
-  }
-
-  if (room.status !== 'AVAILABLE') {
-    throw new AppError(
-      409,
-      ERROR_CODES.ROOM_ALREADY_OCCUPIED,
-      'Room is already occupied'
-    );
-  }
-
-  const existingActiveContract = await ContractModel.findOne({
-    roomId: room._id,
-    status: 'ACTIVE',
-  })
-    .select('_id')
-    .lean();
-
-  if (existingActiveContract) {
-    throw new AppError(
-      409,
-      ERROR_CODES.CONTRACT_ALREADY_ACTIVE,
-      'Room already has an active contract'
-    );
-  }
-
-  const tenant = await UserModel.findById(input.tenantId)
-    .select('_id fullName email phone role isActive')
-    .lean();
-
-  if (!tenant) {
-    throw new AppError(404, ERROR_CODES.USER_NOT_FOUND, 'Tenant account not found');
-  }
-
-  if (tenant.role !== 'TENANT') {
-    throw new AppError(
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
-      'Selected user must have role TENANT'
-    );
-  }
-
-  if (!tenant.isActive) {
-    throw new AppError(
-      403,
-      ERROR_CODES.USER_INACTIVE,
-      'Cannot create contract for a deactivated tenant account'
-    );
-  }
-
   const startDate = parseBusinessDate(input.startDate);
   const expectedEndDate = input.expectedEndDate
     ? parseBusinessDate(input.expectedEndDate)
@@ -187,17 +114,12 @@ export async function createContract(ownerId: string, input: CreateContractInput
 
   try {
     await session.withTransaction(async () => {
-      // Đọc lại Room, Property và Tenant trong cùng transaction để tránh TOCTOU
-      const [txRoom, txProperty, txTenant] = await Promise.all([
-        RoomModel.findById(room._id).session(session),
-        PropertyModel.findById(room.propertyId).session(session),
-        UserModel.findById(tenant._id).select('_id role isActive').session(session),
-      ]);
-
+      const txRoom = await RoomModel.findById(input.roomId).session(session);
       if (!txRoom) {
         throw new AppError(404, ERROR_CODES.ROOM_NOT_FOUND, 'Room not found');
       }
 
+      const txProperty = await PropertyModel.findById(txRoom.propertyId).session(session);
       if (!txProperty) {
         throw new AppError(404, ERROR_CODES.PROPERTY_NOT_FOUND, 'Property not found');
       }
@@ -222,7 +144,24 @@ export async function createContract(ownerId: string, input: CreateContractInput
         throw new AppError(
           409,
           ERROR_CODES.ROOM_ALREADY_OCCUPIED,
-          'Room is no longer available'
+          'Room is already occupied'
+        );
+      }
+
+      const [existingActiveContract, txTenant] = await Promise.all([
+        ContractModel.findOne({ roomId: txRoom._id, status: 'ACTIVE' })
+          .select('_id')
+          .session(session),
+        UserModel.findById(input.tenantId)
+          .select('_id role isActive')
+          .session(session),
+      ]);
+
+      if (existingActiveContract) {
+        throw new AppError(
+          409,
+          ERROR_CODES.CONTRACT_ALREADY_ACTIVE,
+          'Room already has an active contract'
         );
       }
 
@@ -287,7 +226,7 @@ export async function createContract(ownerId: string, input: CreateContractInput
       const updatedRoom = await RoomModel.findOneAndUpdate(
         { _id: txRoom._id, status: 'AVAILABLE' },
         { $set: { status: 'OCCUPIED' } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
 
       if (!updatedRoom) {
@@ -340,7 +279,8 @@ export async function createContract(ownerId: string, input: CreateContractInput
   const populatedContract = await ContractModel.findById(createdContractId)
     .populate({
       path: 'roomId',
-      select: 'name area status propertyId',
+      select:
+        'name area status rentPrice electricityUnitPrice waterUnitPrice serviceFee propertyId',
       populate: { path: 'propertyId', select: 'name address' },
     })
     .populate('tenantId', 'fullName email phone isActive')
@@ -355,57 +295,57 @@ export async function createContract(ownerId: string, input: CreateContractInput
 
 /**
  * Workflow 3 — Kết thúc hợp đồng (Handbook V1.1.1 §8.3, §24, §34):
- * Cập nhật Contract -> ENDED + ghi actualEndDate + Room -> AVAILABLE trong cùng transaction.
- * Giữ nguyên ghi chú gốc của hợp đồng (nối thêm ghi chú thanh lý nếu có).
+ * Đọc và cập nhật Contract -> ENDED + ghi actualEndDate + Room -> AVAILABLE trong cùng transaction.
+ * Bảo toàn ghi chú gốc bằng cách nối thêm ghi chú thanh lý nếu có.
  */
 export async function endContract(
   ownerId: string,
   contractId: string,
   input: EndContractInput = {}
 ) {
-  const existing = await ContractModel.findById(contractId).lean();
-  if (!existing) {
-    throw new AppError(404, ERROR_CODES.CONTRACT_NOT_FOUND, 'Contract not found');
-  }
-
-  if (String(existing.ownerId) !== ownerId) {
-    throw new AppError(
-      403,
-      ERROR_CODES.AUTH_FORBIDDEN,
-      'You do not have permission to end this contract'
-    );
-  }
-
-  if (existing.status === 'ENDED') {
-    throw new AppError(
-      409,
-      ERROR_CODES.CONTRACT_ALREADY_ENDED,
-      'Contract has already ended'
-    );
-  }
-
   const session = await mongoose.startSession();
   const actualEndDate = new Date();
 
   try {
     await session.withTransaction(async () => {
+      const txExisting = await ContractModel.findById(contractId).session(session);
+      if (!txExisting) {
+        throw new AppError(404, ERROR_CODES.CONTRACT_NOT_FOUND, 'Contract not found');
+      }
+
+      if (String(txExisting.ownerId) !== ownerId) {
+        throw new AppError(
+          403,
+          ERROR_CODES.AUTH_FORBIDDEN,
+          'You do not have permission to end this contract'
+        );
+      }
+
+      if (txExisting.status === 'ENDED') {
+        throw new AppError(
+          409,
+          ERROR_CODES.CONTRACT_ALREADY_ENDED,
+          'Contract has already ended'
+        );
+      }
+
       const updateSet: Record<string, unknown> = {
         status: 'ENDED',
         actualEndDate,
       };
 
       if (input.note && input.note.trim().length > 0) {
-        updateSet.note = appendTerminationNote(existing.note, input.note);
+        updateSet.note = appendTerminationNote(txExisting.note, input.note);
       }
 
       const updatedContract = await ContractModel.findOneAndUpdate(
         {
-          _id: existing._id,
+          _id: txExisting._id,
           ownerId: new mongoose.Types.ObjectId(ownerId),
           status: 'ACTIVE',
         },
         { $set: updateSet },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
 
       if (!updatedContract) {
@@ -419,7 +359,7 @@ export async function endContract(
       const updatedRoom = await RoomModel.findByIdAndUpdate(
         updatedContract.roomId,
         { $set: { status: 'AVAILABLE' } },
-        { new: true, session }
+        { returnDocument: 'after', session }
       );
 
       if (!updatedRoom) {
@@ -460,6 +400,30 @@ export async function listOwnerContracts(
     filter.tenantId = new mongoose.Types.ObjectId(query.tenantId);
   }
 
+  // Luôn kiểm tra ownership cho roomId nếu được truyền vào (nhất quán dù có kèm propertyId hay không)
+  let verifiedRoom: { _id: mongoose.Types.ObjectId; propertyId: mongoose.Types.ObjectId } | null =
+    null;
+
+  if (query.roomId) {
+    const room = await RoomModel.findById(query.roomId)
+      .select('_id propertyId')
+      .lean();
+    if (!room) {
+      throw new AppError(404, ERROR_CODES.ROOM_NOT_FOUND, 'Room not found');
+    }
+    const roomProperty = await PropertyModel.findById(room.propertyId)
+      .select('_id ownerId')
+      .lean();
+    if (!roomProperty || String(roomProperty.ownerId) !== ownerId) {
+      throw new AppError(
+        403,
+        ERROR_CODES.PROPERTY_FORBIDDEN,
+        'You do not have permission to filter by this room'
+      );
+    }
+    verifiedRoom = room;
+  }
+
   if (query.propertyId) {
     const property = await PropertyModel.findById(query.propertyId)
       .select('_id ownerId')
@@ -475,48 +439,26 @@ export async function listOwnerContracts(
       );
     }
 
-    const roomsInProperty = await RoomModel.find({ propertyId: property._id })
-      .select('_id')
-      .lean();
-    const roomIds = roomsInProperty.map((r) => r._id);
-
-    if (query.roomId) {
-      const requestedRoomId = new mongoose.Types.ObjectId(query.roomId);
-      const belongs = roomIds.some((id) => String(id) === String(requestedRoomId));
-      if (!belongs) {
+    if (verifiedRoom) {
+      if (String(verifiedRoom.propertyId) !== String(property._id)) {
         return {
           items: [],
           meta: buildPaginationMeta(query.page, query.limit, 0),
         };
       }
-      filter.roomId = requestedRoomId;
+      filter.roomId = verifiedRoom._id;
     } else {
-      filter.roomId = { $in: roomIds };
+      const roomsInProperty = await RoomModel.find({ propertyId: property._id })
+        .select('_id')
+        .lean();
+      filter.roomId = { $in: roomsInProperty.map((r) => r._id) };
     }
-  } else if (query.roomId) {
-    // Kiểm tra ownership nhất quán giống propertyId
-    const room = await RoomModel.findById(query.roomId)
-      .select('_id propertyId')
-      .lean();
-    if (!room) {
-      throw new AppError(404, ERROR_CODES.ROOM_NOT_FOUND, 'Room not found');
-    }
-    const property = await PropertyModel.findById(room.propertyId)
-      .select('_id ownerId')
-      .lean();
-    if (!property || String(property.ownerId) !== ownerId) {
-      throw new AppError(
-        403,
-        ERROR_CODES.PROPERTY_FORBIDDEN,
-        'You do not have permission to filter by this room'
-      );
-    }
-    filter.roomId = room._id;
+  } else if (verifiedRoom) {
+    filter.roomId = verifiedRoom._id;
   }
 
   if (query.search && query.search.trim().length > 0) {
     const regex = new RegExp(escapeRegex(query.search.trim()), 'i');
-    // Chỉ tìm trên Property và Tenant thuộc phạm vi Owner (tránh full-scan toàn hệ thống)
     const [ownerProperties, ownerTenantIds] = await Promise.all([
       PropertyModel.find({ ownerId: ownerObjectId }).select('_id').lean(),
       ContractModel.distinct('tenantId', { ownerId: ownerObjectId }),
@@ -665,8 +607,11 @@ export async function listTenantContracts(
 }
 
 /**
- * Reconciliation check giữa Room.status (denormalized) và Contract ACTIVE (nguồn sự thật)
- * theo Handbook V1.1.1 §8.2 & §30 / AI_CONTEXT §4.5.
+ * Reconciliation check toàn diện giữa Room.status (denormalized) và Contract ACTIVE
+ * (nguồn sự thật) theo Handbook V1.1.1 §8.2 & §30:
+ * - Phát hiện lệch Room.status (AVAILABLE/OCCUPIED)
+ * - Phát hiện Contract ACTIVE mồ côi (roomId không tồn tại hoặc không thuộc Owner)
+ * - Phát hiện trùng nhiều hơn 1 Contract ACTIVE trên cùng 1 Room
  */
 export async function reconcileOwnerRoomStatuses(
   ownerId: string
@@ -677,30 +622,53 @@ export async function reconcileOwnerRoomStatuses(
     .lean();
 
   const propertyIds = properties.map((p) => p._id);
-  const [rooms, activeContracts] = await Promise.all([
-    RoomModel.find({ propertyId: { $in: propertyIds } })
-      .select('_id name propertyId status')
-      .lean(),
-    ContractModel.find({ ownerId: ownerObjectId, status: 'ACTIVE' })
-      .select('_id roomId')
-      .lean(),
-  ]);
+  const rooms = await RoomModel.find({ propertyId: { $in: propertyIds } })
+    .select('_id name propertyId status')
+    .lean();
 
-  const activeByRoomId = new Map<string, string>();
+  const roomIds = rooms.map((r) => r._id);
+  const roomIdSet = new Set(roomIds.map((id) => String(id)));
+
+  const activeContracts = await ContractModel.find({
+    status: 'ACTIVE',
+    $or: [{ ownerId: ownerObjectId }, { roomId: { $in: roomIds } }],
+  })
+    .select('_id roomId ownerId')
+    .lean();
+
+  const activeContractsByRoomId = new Map<string, string[]>();
+  const orphanActiveContractIds: string[] = [];
+
   for (const contract of activeContracts) {
-    activeByRoomId.set(String(contract.roomId), String(contract._id));
+    const rId = String(contract.roomId);
+    if (!roomIdSet.has(rId) || String(contract.ownerId) !== ownerId) {
+      orphanActiveContractIds.push(String(contract._id));
+    }
+    if (roomIdSet.has(rId)) {
+      const list = activeContractsByRoomId.get(rId) ?? [];
+      list.push(String(contract._id));
+      activeContractsByRoomId.set(rId, list);
+    }
   }
 
+  const duplicateActiveRoomIds: string[] = [];
   const mismatches: RoomStatusMismatch[] = [];
+
   for (const room of rooms) {
-    const activeContractId = activeByRoomId.get(String(room._id)) ?? null;
+    const rId = String(room._id);
+    const activeList = activeContractsByRoomId.get(rId) ?? [];
+    if (activeList.length > 1) {
+      duplicateActiveRoomIds.push(rId);
+    }
+
+    const activeContractId = activeList[0] ?? null;
     const expectedRoomStatus: 'AVAILABLE' | 'OCCUPIED' = activeContractId
       ? 'OCCUPIED'
       : 'AVAILABLE';
 
     if (room.status !== expectedRoomStatus) {
       mismatches.push({
-        roomId: String(room._id),
+        roomId: rId,
         roomName: room.name,
         propertyId: String(room.propertyId),
         actualRoomStatus: room.status,
@@ -714,7 +682,12 @@ export async function reconcileOwnerRoomStatuses(
     ownerId,
     checkedRooms: rooms.length,
     activeContracts: activeContracts.length,
-    isConsistent: mismatches.length === 0,
+    isConsistent:
+      mismatches.length === 0 &&
+      orphanActiveContractIds.length === 0 &&
+      duplicateActiveRoomIds.length === 0,
     mismatches,
+    orphanActiveContractIds,
+    duplicateActiveRoomIds,
   };
 }

@@ -3,6 +3,8 @@ import { objectIdSchema } from '../../utils/objectId';
 import { parseBusinessDate } from '../../utils/date';
 import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT } from '../../utils/apiResponse';
 
+const MAX_PAGE = 100_000;
+
 const validDateStringSchema = z
   .string()
   .trim()
@@ -16,7 +18,7 @@ const validDateStringSchema = z
         return false;
       }
     },
-    { message: 'Invalid date format (expected YYYY-MM-DD or ISO-8601)' }
+    { message: 'Invalid date format (expected YYYY-MM-DD or ISO-8601 with timezone)' }
   );
 
 export const contractIdParamSchema = z
@@ -59,7 +61,7 @@ export const createContractBodySchema = z
       const expectedEnd = parseBusinessDate(data.expectedEndDate);
       if (expectedEnd.getTime() < start.getTime()) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['expectedEndDate'],
           message: 'Expected end date cannot be earlier than start date',
         });
@@ -76,7 +78,7 @@ export const endContractBodySchema = z
   .default({});
 
 export const listOwnerContractsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(DEFAULT_PAGE),
+  page: z.coerce.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
   limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
   status: z.enum(['ACTIVE', 'ENDED']).optional(),
   roomId: objectIdSchema.optional(),
@@ -86,7 +88,7 @@ export const listOwnerContractsQuerySchema = z.object({
 });
 
 export const listTenantContractsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(DEFAULT_PAGE),
+  page: z.coerce.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
   limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
   status: z.enum(['ACTIVE', 'ENDED']).optional(),
 });

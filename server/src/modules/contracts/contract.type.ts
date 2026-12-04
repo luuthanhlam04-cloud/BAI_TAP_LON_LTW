@@ -1,5 +1,3 @@
-import mongoose from 'mongoose';
-
 export type ContractStatus = 'ACTIVE' | 'ENDED';
 
 export interface CreateContractBaselineInput {
@@ -63,26 +61,6 @@ export interface RoomReconciliationReport {
   activeContracts: number;
   isConsistent: boolean;
   mismatches: RoomStatusMismatch[];
-}
-
-export interface PopulatedRoomRef {
-  _id: mongoose.Types.ObjectId;
-  name: string;
-  area: number;
-  status: 'AVAILABLE' | 'OCCUPIED';
-  propertyId:
-    | mongoose.Types.ObjectId
-    | {
-        _id: mongoose.Types.ObjectId;
-        name: string;
-        address: string;
-      };
-}
-
-export interface PopulatedUserRef {
-  _id: mongoose.Types.ObjectId;
-  fullName: string;
-  email: string;
-  phone: string;
-  isActive?: boolean;
+  orphanActiveContractIds: string[];
+  duplicateActiveRoomIds: string[];
 }

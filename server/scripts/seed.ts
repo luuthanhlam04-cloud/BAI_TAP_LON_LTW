@@ -35,6 +35,34 @@ async function upsertDemoUser(params: {
   });
 }
 
+async function ensureBaseline(params: {
+  roomId: typeof RoomModel.prototype._id;
+  contractId: typeof ContractModel.prototype._id;
+  electricityCurrent: number;
+  waterCurrent: number;
+  recordedBy: typeof UserModel.prototype._id;
+  recordedAt: Date;
+}) {
+  const existing = await MeterReadingModel.findOne({
+    contractId: params.contractId,
+    period: 'BASELINE',
+  });
+  if (existing) return existing;
+
+  return MeterReadingModel.create({
+    roomId: params.roomId,
+    contractId: params.contractId,
+    readingType: 'BASELINE',
+    period: 'BASELINE',
+    electricityPrevious: 0,
+    electricityCurrent: params.electricityCurrent,
+    waterPrevious: 0,
+    waterCurrent: params.waterCurrent,
+    recordedBy: params.recordedBy,
+    recordedAt: params.recordedAt,
+  });
+}
+
 async function seed() {
   await connectDatabase(env.MONGODB_URI);
   console.log('[Seed] Connected to MongoDB');
@@ -105,7 +133,7 @@ async function seed() {
     });
   }
 
-  // 3. Demo rooms
+  // 3. Demo rooms (luôn khởi tạo AVAILABLE trước, chỉ chuyển OCCUPIED khi có ACTIVE Contract)
   const ensureRoom = async (data: {
     propertyId: typeof property._id;
     name: string;
@@ -115,14 +143,13 @@ async function seed() {
     waterUnitPrice: number;
     serviceFee: number;
     description: string;
-    status: 'AVAILABLE' | 'OCCUPIED';
   }) => {
     const existing = await RoomModel.findOne({
       propertyId: data.propertyId,
       name: data.name,
     });
     if (existing) return existing;
-    return RoomModel.create({ ...data, images: [] });
+    return RoomModel.create({ ...data, status: 'AVAILABLE', images: [] });
   };
 
   const roomP101 = await ensureRoom({
@@ -134,7 +161,6 @@ async function seed() {
     waterUnitPrice: 25000,
     serviceFee: 150000,
     description: 'Phòng tầng 1, có điều hòa, nóng lạnh, ban công thoáng.',
-    status: 'OCCUPIED',
   });
 
   const roomP102 = await ensureRoom({
@@ -145,8 +171,8 @@ async function seed() {
     electricityUnitPrice: 3500,
     waterUnitPrice: 25000,
     serviceFee: 150000,
-    description: 'Phòng tầng 1, từng có hợp đồng cũ đã kết thúc, hiện sẵn sàng cho thuê lại.',
-    status: 'AVAILABLE',
+    description:
+      'Phòng tầng 1, từng có hợp đồng cũ đã kết thúc, hiện sẵn sàng cho thuê lại.',
   });
 
   await ensureRoom({
@@ -158,7 +184,6 @@ async function seed() {
     waterUnitPrice: 25000,
     serviceFee: 150000,
     description: 'Phòng tầng 2 rộng rãi, đầy đủ nội thất cơ bản.',
-    status: 'AVAILABLE',
   });
 
   await ensureRoom({
@@ -170,16 +195,15 @@ async function seed() {
     waterUnitPrice: 28000,
     serviceFee: 100000,
     description: 'Phòng thuộc Owner 2.',
-    status: 'AVAILABLE',
   });
 
   // 4. Demo ACTIVE Contract + BASELINE for P101
-  const existingActiveP101 = await ContractModel.findOne({
+  let activeContract = await ContractModel.findOne({
     roomId: roomP101._id,
     status: 'ACTIVE',
   });
-  if (!existingActiveP101) {
-    const activeContract = await ContractModel.create({
+  if (!activeContract) {
+    activeContract = await ContractModel.create({
       roomId: roomP101._id,
       tenantId: tenant1._id,
       ownerId: owner._id,
@@ -193,30 +217,26 @@ async function seed() {
       status: 'ACTIVE',
       note: 'Hợp đồng mẫu đang hiệu lực',
     });
-
-    await MeterReadingModel.create({
-      roomId: roomP101._id,
-      contractId: activeContract._id,
-      readingType: 'BASELINE',
-      period: 'BASELINE',
-      electricityPrevious: 0,
-      electricityCurrent: 1200,
-      waterPrevious: 0,
-      waterCurrent: 80,
-      recordedBy: owner._id,
-      recordedAt: parseBusinessDate('2026-10-01'),
-    });
-
-    await RoomModel.findByIdAndUpdate(roomP101._id, { $set: { status: 'OCCUPIED' } });
   }
 
+  await ensureBaseline({
+    roomId: roomP101._id,
+    contractId: activeContract._id,
+    electricityCurrent: 1200,
+    waterCurrent: 80,
+    recordedBy: owner._id,
+    recordedAt: parseBusinessDate('2026-10-01'),
+  });
+
+  await RoomModel.findByIdAndUpdate(roomP101._id, { $set: { status: 'OCCUPIED' } });
+
   // 5. Demo ENDED Contract + BASELINE for P102 (lịch sử hợp đồng)
-  const existingEndedP102 = await ContractModel.findOne({
+  let endedContract = await ContractModel.findOne({
     roomId: roomP102._id,
     status: 'ENDED',
   });
-  if (!existingEndedP102) {
-    const endedContract = await ContractModel.create({
+  if (!endedContract) {
+    endedContract = await ContractModel.create({
       roomId: roomP102._id,
       tenantId: tenant2._id,
       ownerId: owner._id,
@@ -231,24 +251,30 @@ async function seed() {
       status: 'ENDED',
       note: 'Hợp đồng cũ đã thanh lý đúng hạn',
     });
-
-    await MeterReadingModel.create({
-      roomId: roomP102._id,
-      contractId: endedContract._id,
-      readingType: 'BASELINE',
-      period: 'BASELINE',
-      electricityPrevious: 0,
-      electricityCurrent: 540,
-      waterPrevious: 0,
-      waterCurrent: 40,
-      recordedBy: owner._id,
-      recordedAt: parseBusinessDate('2026-01-01'),
-    });
   }
 
-  // 6. Verify Room <-> Contract reconciliation
-  const report = await reconcileOwnerRoomStatuses(String(owner._id));
-  console.log('[Seed] Reconciliation report:', JSON.stringify(report, null, 2));
+  await ensureBaseline({
+    roomId: roomP102._id,
+    contractId: endedContract._id,
+    electricityCurrent: 540,
+    waterCurrent: 40,
+    recordedBy: owner._id,
+    recordedAt: parseBusinessDate('2026-01-01'),
+  });
+
+  // 6. Verify Room <-> Contract reconciliation for ALL demo owners
+  const [ownerReport, otherOwnerReport] = await Promise.all([
+    reconcileOwnerRoomStatuses(String(owner._id)),
+    reconcileOwnerRoomStatuses(String(otherOwner._id)),
+  ]);
+
+  console.log('[Seed] Reconciliation owner 1:', JSON.stringify(ownerReport));
+  console.log('[Seed] Reconciliation owner 2:', JSON.stringify(otherOwnerReport));
+
+  if (!ownerReport.isConsistent || !otherOwnerReport.isConsistent) {
+    throw new Error('Seed reconciliation failed: Room.status does not match Contract ACTIVE');
+  }
+
   console.log('[Seed] Done! Demo credentials:');
   console.log('  Owner : owner@example.com / Owner@123456');
   console.log('  Tenant: tenant@example.com / Tenant@123456');
