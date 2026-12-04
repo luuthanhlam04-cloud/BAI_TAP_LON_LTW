@@ -18,22 +18,22 @@ export function PageHeader({
   action,
 }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1">
         {backTo && (
           <Link
             to={backTo}
-            className="mb-1 inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400"
+            className="mb-1 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-teal-700 dark:text-zinc-400 dark:hover:text-teal-400"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{backLabel}</span>
           </Link>
         )}
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+        <h1 className="text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl dark:text-zinc-100">
           {title}
         </h1>
         {subtitle && (
-          <p className="text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">{subtitle}</p>
         )}
       </div>
       {action && <div className="flex items-center gap-2">{action}</div>}

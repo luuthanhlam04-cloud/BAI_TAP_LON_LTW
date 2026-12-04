@@ -40,34 +40,31 @@ export function EndContractModal({
       isOpen={isOpen}
       onClose={handleClose}
       onConfirm={handleConfirm}
-      title="Xác nhận kết thúc hợp đồng"
-      confirmLabel="Kết thúc hợp đồng"
+      title="Kết thúc hợp đồng thuê phòng"
+      confirmLabel="Xác nhận kết thúc"
       cancelLabel="Hủy"
       variant="danger"
       isLoading={isSubmitting}
       description={
-        <div className="space-y-2">
+        <div className="space-y-2.5 leading-relaxed">
           <p>
-            Bạn có chắc muốn kết thúc hợp đồng của phòng{' '}
-            <strong className="text-slate-900 dark:text-slate-100">{roomName}</strong>?
+            Bạn xác nhận thanh lý hợp đồng của phòng{' '}
+            <strong className="text-zinc-900 dark:text-zinc-100">{roomName}</strong>?
           </p>
-          <ul className="list-disc space-y-1 pl-4 text-xs text-slate-500 dark:text-slate-400">
-            <li>Hợp đồng chuyển sang trạng thái ENDED và lưu ngày kết thúc thực tế.</li>
-            <li>Phòng sẽ được giải phóng về trạng thái AVAILABLE trong cùng transaction.</li>
-            <li>Hợp đồng đã kết thúc không thể kích hoạt lại (chỉ giữ làm lịch sử).</li>
+          <ul className="list-disc space-y-1 pl-4 text-xs text-zinc-500 dark:text-zinc-400">
+            <li>Hợp đồng sẽ chuyển sang trạng thái đã kết thúc và lưu vào lịch sử.</li>
+            <li>Phòng được chuyển ngay về trạng thái trống để đón khách mới.</li>
+            <li>Hợp đồng sau khi kết thúc sẽ không thể mở lại.</li>
           </ul>
         </div>
       }
     >
-      <FormField
-        label="Ghi chú thanh lý (không bắt buộc)"
-        htmlFor="end-contract-note"
-      >
+      <FormField label="Ghi chú thanh lý (tùy chọn)" htmlFor="end-contract-note">
         <Textarea
           id="end-contract-note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Ví dụ: Đã bàn giao chìa khóa và hoàn cọc..."
+          placeholder="Ví dụ: Đã nhận lại chìa khóa và hoàn đủ tiền cọc..."
           maxLength={1000}
         />
       </FormField>

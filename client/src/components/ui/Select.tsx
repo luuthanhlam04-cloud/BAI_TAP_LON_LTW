@@ -19,10 +19,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   return (
     <select
       ref={ref}
-      className={`block w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800 ${
+      className={`block h-10 w-full rounded-lg border px-3 text-sm transition-colors duration-150 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-stone-100 dark:disabled:bg-zinc-800 ${
         hasError
-          ? 'border-red-500 bg-red-50/40 text-slate-900 focus:border-red-500 focus:ring-red-200 dark:bg-red-950/20 dark:text-slate-100'
-          : 'border-slate-300 bg-white text-slate-900 focus:border-blue-500 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-blue-900'
+          ? 'border-rose-500 bg-rose-50/40 text-zinc-900 focus:border-rose-500 focus:ring-rose-200 dark:bg-rose-950/20 dark:text-zinc-100'
+          : 'border-stone-300 bg-white text-zinc-900 focus:border-teal-600 focus:ring-teal-600/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-teal-500 dark:focus:ring-teal-500/20'
       } ${className}`}
       {...rest}
     >

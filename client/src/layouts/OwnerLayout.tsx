@@ -68,10 +68,10 @@ export function OwnerLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="flex min-h-screen bg-[#f7f7f5] dark:bg-[#0c0f14]">
       <Sidebar
-        brandTitle="Quản lý Nhà trọ"
-        brandSubtitle="Khu vực Chủ nhà (Owner)"
+        brandTitle="Nhà Trọ An Cư"
+        brandSubtitle="Khu vực Chủ nhà"
         items={OWNER_NAV_ITEMS}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -80,7 +80,7 @@ export function OwnerLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Navbar
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          title="Owner Portal"
+          title="Quản lý vận hành"
         />
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
           <Outlet />

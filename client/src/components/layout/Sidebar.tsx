@@ -25,17 +25,17 @@ export function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const navContent = (
-    <div className="flex h-full flex-col bg-white dark:bg-slate-900">
-      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+    <div className="flex h-full flex-col bg-white dark:bg-zinc-900">
+      <div className="flex h-16 items-center justify-between border-b border-stone-200/80 px-5 dark:border-zinc-800">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-            <Building2 className="h-5 w-5" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-white">
+            <Building2 className="h-4 w-4" />
           </div>
-          <div>
-            <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+          <div className="leading-tight">
+            <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {brandTitle}
             </p>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
               {brandSubtitle}
             </p>
           </div>
@@ -44,13 +44,13 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Đóng menu"
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden dark:hover:bg-slate-800"
+          className="rounded-lg p-1.5 text-zinc-500 hover:bg-stone-100 lg:hidden dark:hover:bg-zinc-800"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Điều hướng chính">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Điều hướng chính">
         {items.map((item) => (
           <NavLink
             key={item.to}
@@ -58,14 +58,14 @@ export function Sidebar({
             end={item.end}
             onClick={onCloseMobile}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+              `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
                 isActive
-                  ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
+                  ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                  : 'text-zinc-600 hover:bg-stone-100/80 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100'
               }`
             }
           >
-            <span className="shrink-0">{item.icon}</span>
+            <span className="shrink-0 opacity-85">{item.icon}</span>
             <span>{item.label}</span>
           </NavLink>
         ))}
@@ -75,16 +75,14 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 lg:block dark:border-slate-800">
+      <aside className="hidden w-60 shrink-0 border-r border-stone-200/90 lg:block dark:border-zinc-800">
         <div className="sticky top-0 h-screen">{navContent}</div>
       </aside>
 
-      {/* Mobile drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-zinc-950/45"
             onClick={onCloseMobile}
           />
           <aside className="relative z-10 w-64 max-w-[80vw] shadow-xl">

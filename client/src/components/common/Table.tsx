@@ -45,32 +45,32 @@ export function Table<T>({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
-        <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+    <div className="overflow-x-auto rounded-xl border border-stone-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <table className="min-w-full divide-y divide-stone-200/80 text-left text-sm dark:divide-zinc-800">
+        <thead className="bg-stone-50/90 text-xs font-medium uppercase tracking-wider text-zinc-500 dark:bg-zinc-800/50 dark:text-zinc-400">
           <tr>
             {columns.map((col) => (
-              <th key={col.key} className={`px-4 py-3.5 ${col.className ?? ''}`}>
+              <th key={col.key} className={`px-4 py-3 ${col.className ?? ''}`}>
                 {col.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+        <tbody className="divide-y divide-stone-200/70 dark:divide-zinc-800">
           {data.map((row) => (
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`transition-colors ${
+              className={`transition-colors duration-100 ${
                 onRowClick
-                  ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                  : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
+                  ? 'cursor-pointer hover:bg-stone-50/90 dark:hover:bg-zinc-800/50'
+                  : 'hover:bg-stone-50/60 dark:hover:bg-zinc-800/30'
               }`}
             >
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`whitespace-nowrap px-4 py-3.5 text-slate-700 dark:text-slate-200 ${col.className ?? ''}`}
+                  className={`whitespace-nowrap px-4 py-3.5 text-zinc-700 dark:text-zinc-200 ${col.className ?? ''}`}
                 >
                   {col.render(row)}
                 </td>

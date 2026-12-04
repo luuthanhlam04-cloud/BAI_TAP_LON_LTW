@@ -58,7 +58,7 @@ export function ContractDetailPage() {
     if (endContractThunk.fulfilled.match(resultAction)) {
       endModal.close();
       setSuccessMessage(
-        'Hợp đồng đã chuyển sang ENDED và phòng đã được giải phóng về AVAILABLE.'
+        'Hợp đồng đã kết thúc và phòng đã chuyển về trạng thái trống.'
       );
     }
   };
@@ -131,11 +131,11 @@ export function ContractDetailPage() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       {contract.status === 'ENDED' && (
-        <Alert variant="info" title="Hợp đồng lưu trữ lịch sử (Chỉ đọc)">
-          Hợp đồng này đã kết thúc vào ngày{' '}
-          <strong>{formatDateTimeVN(contract.actualEndDate)}</strong>. Theo quy tắc V1.1.1,
-          hợp đồng đã kết thúc không được xóa cứng hoặc kích hoạt lại; nếu cho thuê lại, hãy tạo
-          hợp đồng mới.
+        <Alert variant="info" title="Hợp đồng đã thanh lý">
+          Hợp đồng kết thúc vào{' '}
+          <strong className="tabular-nums">{formatDateTimeVN(contract.actualEndDate)}</strong>{' '}
+          và được lưu ở chế độ chỉ đọc để đối chiếu lịch sử. Nếu cho thuê lại phòng này, hãy
+          tạo hợp đồng mới.
         </Alert>
       )}
 
@@ -188,32 +188,32 @@ export function ContractDetailPage() {
             action={<Calendar className="h-5 w-5 text-slate-400" />}
           />
           <CardBody className="space-y-3 text-sm">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Ngày bắt đầu</p>
-                <p className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+            <div className="grid grid-cols-2 gap-3 tabular-nums">
+              <div className="rounded-lg bg-[#f7f7f5] p-3 dark:bg-zinc-800/50">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Ngày bắt đầu</p>
+                <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
                   {formatDateVN(contract.startDate)}
                 </p>
               </div>
-              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="rounded-lg bg-[#f7f7f5] p-3 dark:bg-zinc-800/50">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Ngày kết thúc dự kiến
                 </p>
-                <p className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
                   {formatDateVN(contract.expectedEndDate)}
                 </p>
               </div>
-              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="rounded-lg bg-[#f7f7f5] p-3 dark:bg-zinc-800/50">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Ngày kết thúc thực tế
                 </p>
-                <p className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
                   {formatDateTimeVN(contract.actualEndDate)}
                 </p>
               </div>
-              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Ngày tạo bản ghi</p>
-                <p className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+              <div className="rounded-lg bg-[#f7f7f5] p-3 dark:bg-zinc-800/50">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Ngày tạo bản ghi</p>
+                <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
                   {formatDateTimeVN(contract.createdAt)}
                 </p>
               </div>
@@ -239,35 +239,35 @@ export function ContractDetailPage() {
 
       <Card>
         <CardHeader
-          title="Chỉ số gốc bàn giao (MeterReading BASELINE)"
-          subtitle="Chỉ số khởi tạo gắn riêng với hợp đồng này (unique key: contractId + period = BASELINE)."
-          action={<Gauge className="h-5 w-5 text-blue-600 dark:text-blue-400" />}
+          title="Chỉ số điện nước bàn giao"
+          subtitle="Mốc khởi tạo của hợp đồng này để tính tiền điện nước kỳ đầu tiên."
+          action={<Gauge className="h-5 w-5 text-zinc-400" />}
         />
         <CardBody>
           {contract.baseline ? (
             <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Chỉ số điện gốc</p>
-                <p className="mt-0.5 text-lg font-bold text-slate-900 dark:text-slate-100">
+              <div className="rounded-lg border border-stone-200/80 bg-[#f7f7f5] p-3.5 dark:border-zinc-800 dark:bg-zinc-800/40">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Chỉ số điện ban đầu</p>
+                <p className="mt-1 text-lg font-semibold text-zinc-900 tabular-nums dark:text-zinc-100">
                   {formatNumberVN(contract.baseline.electricityCurrent)} kWh
                 </p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Chỉ số nước gốc</p>
-                <p className="mt-0.5 text-lg font-bold text-slate-900 dark:text-slate-100">
+              <div className="rounded-lg border border-stone-200/80 bg-[#f7f7f5] p-3.5 dark:border-zinc-800 dark:bg-zinc-800/40">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Chỉ số nước ban đầu</p>
+                <p className="mt-1 text-lg font-semibold text-zinc-900 tabular-nums dark:text-zinc-100">
                   {formatNumberVN(contract.baseline.waterCurrent)} m³
                 </p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Thời điểm ghi nhận</p>
-                <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <div className="rounded-lg border border-stone-200/80 bg-[#f7f7f5] p-3.5 dark:border-zinc-800 dark:bg-zinc-800/40">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Thời điểm bàn giao</p>
+                <p className="mt-1 text-sm font-semibold text-zinc-900 tabular-nums dark:text-zinc-100">
                   {formatDateTimeVN(contract.baseline.recordedAt)}
                 </p>
               </div>
             </div>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Chưa tìm thấy bản ghi chỉ số BASELINE cho hợp đồng này.
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              Chưa có dữ liệu chỉ số bàn giao cho hợp đồng này.
             </p>
           )}
         </CardBody>

@@ -74,10 +74,10 @@ export function ContractCreatePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tạo hợp đồng thuê phòng mới"
-        subtitle="Tạo Contract ACTIVE, chụp đơn giá từ Phòng, lưu chỉ số BASELINE và chuyển trạng thái Phòng sang OCCUPIED trong một transaction."
+        title="Tạo hợp đồng thuê phòng"
+        subtitle="Chốt đơn giá phòng, ghi nhận chỉ số điện nước bàn giao và cập nhật phòng sang trạng thái đang thuê."
         backTo={ROUTES.OWNER_CONTRACTS}
-        backLabel="Quay lại danh sách hợp đồng"
+        backLabel="Danh sách hợp đồng"
       />
 
       {isLoadingOptions ? (

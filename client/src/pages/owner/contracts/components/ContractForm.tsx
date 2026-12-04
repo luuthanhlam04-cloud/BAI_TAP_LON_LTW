@@ -128,25 +128,32 @@ export function ContractForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6" noValidate>
-      {submitError && <Alert variant="danger" title="Không thể tạo hợp đồng">{submitError}</Alert>}
+    <form
+      onSubmit={handleSubmit(handleFormSubmit)}
+      className="max-w-4xl space-y-6"
+      noValidate
+    >
+      {submitError && (
+        <Alert variant="danger" title="Không thể tạo hợp đồng">
+          {submitError}
+        </Alert>
+      )}
 
       {(!roomsAvailableFromApi || !tenantsAvailableFromApi) && (
-        <Alert variant="info" title="Chế độ tương thích tích hợp module">
-          Một số endpoint danh sách phụ trợ (Phòng trống hoặc Tài khoản Người thuê) chưa được
-          khởi chạy hoặc chưa ghép module. Bạn vẫn có thể nhập trực tiếp ObjectId hợp lệ để kiểm
-          thử luồng tạo hợp đồng theo API contract V1.1.1.
+        <Alert variant="info" title="Chưa tải được danh sách chọn nhanh">
+          Không thể tải tự động danh sách phòng trống hoặc người thuê. Bạn vẫn có thể nhập trực
+          tiếp mã phòng và mã người thuê để tạo hợp đồng.
         </Alert>
       )}
 
       <Card>
         <CardHeader
-          title="Thông tin hợp đồng thuê phòng"
-          subtitle="Chỉ các phòng đang ở trạng thái AVAILABLE mới có thể lập hợp đồng mới."
+          title="Thông tin hợp đồng"
+          subtitle="Chỉ áp dụng cho các phòng đang ở trạng thái trống."
         />
         <CardBody className="grid gap-5 md:grid-cols-2">
           <FormField
-            label="Phòng cho thuê (AVAILABLE)"
+            label="Phòng cho thuê"
             htmlFor="contract-roomId"
             required
             error={errors.roomId?.message}
@@ -280,16 +287,16 @@ export function ContractForm({
 
       <Card>
         <CardHeader
-          title="Chỉ số điện nước bàn giao (BASELINE)"
-          subtitle="Bắt buộc theo Handbook §58. Mỗi hợp đồng có một bản ghi BASELINE riêng, được tạo nguyên tử cùng hợp đồng."
-          action={<Gauge className="h-5 w-5 text-blue-600 dark:text-blue-400" />}
+          title="Chỉ số điện nước bàn giao"
+          subtitle="Ghi nhận số đồng hồ thực tế khi bàn giao phòng làm mốc tính tiền tháng đầu tiên."
+          action={<Gauge className="h-5 w-5 text-zinc-400" />}
         />
         <CardBody className="grid gap-5 md:grid-cols-2">
           <FormField
-            label="Chỉ số điện hiện tại (kWh)"
+            label="Chỉ số điện bàn giao (kWh)"
             htmlFor="contract-electricityCurrent"
             required
-            helperText="Số thực tế đọc từ công tơ điện tại thời điểm bàn giao phòng (không mặc định 0)."
+            helperText="Nhập đúng số đọc trên công tơ điện tại thời điểm bàn giao."
             error={errors.electricityCurrent?.message}
           >
             <Input
@@ -304,10 +311,10 @@ export function ContractForm({
           </FormField>
 
           <FormField
-            label="Chỉ số nước hiện tại (m³)"
+            label="Chỉ số nước bàn giao (m³)"
             htmlFor="contract-waterCurrent"
             required
-            helperText="Số thực tế đọc từ đồng hồ nước tại thời điểm bàn giao phòng (không mặc định 0)."
+            helperText="Nhập đúng số đọc trên đồng hồ nước tại thời điểm bàn giao."
             error={errors.waterCurrent?.message}
           >
             <Input

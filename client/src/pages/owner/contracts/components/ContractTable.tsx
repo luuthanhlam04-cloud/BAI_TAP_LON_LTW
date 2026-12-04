@@ -23,17 +23,17 @@ export function ContractTable({
   const columns: TableColumn<Contract>[] = [
     {
       key: 'room',
-      header: 'Phòng / Nhà trọ',
+      header: 'Phòng / Cơ sở',
       render: (contract) => {
         const room = typeof contract.roomId === 'string' ? null : contract.roomId;
         const property =
           room && typeof room.propertyId !== 'string' ? room.propertyId : null;
         return (
           <div>
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
+            <p className="font-semibold text-zinc-900 dark:text-zinc-100">
               {room ? room.name : String(contract.roomId)}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               {property ? property.name : '—'}
             </p>
           </div>
@@ -47,11 +47,11 @@ export function ContractTable({
         const tenant = typeof contract.tenantId === 'string' ? null : contract.tenantId;
         return (
           <div>
-            <p className="font-medium text-slate-900 dark:text-slate-100">
+            <p className="font-medium text-zinc-900 dark:text-zinc-100">
               {tenant ? tenant.fullName : String(contract.tenantId)}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tenant ? `${tenant.phone} · ${tenant.email}` : '—'}
+            <p className="text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+              {tenant ? tenant.phone : '—'}
             </p>
           </div>
         );
@@ -61,28 +61,29 @@ export function ContractTable({
       key: 'period',
       header: 'Thời hạn',
       render: (contract) => (
-        <div className="text-xs">
-          <p>
-            Bắt đầu: <strong>{formatDateVN(contract.startDate)}</strong>
+        <div className="text-xs tabular-nums">
+          <p className="font-medium text-zinc-800 dark:text-zinc-200">
+            Từ {formatDateVN(contract.startDate)}
           </p>
-          <p className="text-slate-500 dark:text-slate-400">
+          <p className="text-zinc-500 dark:text-zinc-400">
             {contract.status === 'ENDED'
-              ? `Kết thúc: ${formatDateVN(contract.actualEndDate)}`
-              : `Dự kiến: ${formatDateVN(contract.expectedEndDate)}`}
+              ? `Kết thúc ${formatDateVN(contract.actualEndDate)}`
+              : `Dự kiến ${formatDateVN(contract.expectedEndDate)}`}
           </p>
         </div>
       ),
     },
     {
       key: 'price',
-      header: 'Giá thuê / Cọc',
+      header: 'Tiền phòng / Cọc',
+      className: 'text-right',
       render: (contract) => (
-        <div className="text-xs">
-          <p className="font-semibold text-slate-900 dark:text-slate-100">
-            {formatVnd(contract.rentPrice)}/tháng
+        <div className="text-xs tabular-nums">
+          <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+            {formatVnd(contract.rentPrice)}
           </p>
-          <p className="text-slate-500 dark:text-slate-400">
-            Cọc: {formatVnd(contract.depositAmount)}
+          <p className="text-zinc-500 dark:text-zinc-400">
+            Cọc {formatVnd(contract.depositAmount)}
           </p>
         </div>
       ),
@@ -94,25 +95,26 @@ export function ContractTable({
     },
     {
       key: 'actions',
-      header: 'Thao tác',
+      header: '',
       className: 'text-right',
       render: (contract) => (
         <div
-          className="flex items-center justify-end gap-2"
+          className="flex items-center justify-end gap-1.5"
           onClick={(e) => e.stopPropagation()}
         >
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             leftIcon={<Eye className="h-3.5 w-3.5" />}
             onClick={() => onViewDetail(contract)}
           >
-            Chi tiết
+            Xem
           </Button>
           {contract.status === 'ACTIVE' && (
             <Button
-              variant="danger"
+              variant="outline"
               size="sm"
+              className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-950/50"
               leftIcon={<FileX2 className="h-3.5 w-3.5" />}
               onClick={() => onRequestEnd(contract)}
             >
@@ -132,10 +134,10 @@ export function ContractTable({
       isLoading={isLoading}
       onRowClick={onViewDetail}
       emptyTitle="Chưa có hợp đồng nào"
-      emptyDescription="Tạo hợp đồng mới cho phòng trống để tự động ghi nhận chỉ số gốc (BASELINE) và chuyển trạng thái phòng sang đang thuê."
+      emptyDescription="Tạo hợp đồng cho một phòng đang trống để bắt đầu theo dõi tiền phòng và điện nước hàng tháng."
       emptyAction={
         onCreateNew ? (
-          <Button onClick={onCreateNew}>Tạo hợp đồng đầu tiên</Button>
+          <Button onClick={onCreateNew}>Tạo hợp đồng mới</Button>
         ) : undefined
       }
     />

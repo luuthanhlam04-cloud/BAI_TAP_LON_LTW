@@ -38,10 +38,10 @@ export function TenantLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="flex min-h-screen bg-[#f7f7f5] dark:bg-[#0c0f14]">
       <Sidebar
-        brandTitle="Quản lý Nhà trọ"
-        brandSubtitle="Khu vực Người thuê (Tenant)"
+        brandTitle="Nhà Trọ An Cư"
+        brandSubtitle="Khu vực Người thuê"
         items={TENANT_NAV_ITEMS}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -50,9 +50,9 @@ export function TenantLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Navbar
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          title="Tenant Portal"
+          title="Cổng người thuê"
         />
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
           <Outlet />
         </main>
       </div>

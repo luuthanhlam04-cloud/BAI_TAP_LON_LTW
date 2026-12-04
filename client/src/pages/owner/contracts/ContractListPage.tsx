@@ -88,7 +88,7 @@ export function ContractListPage() {
     if (endContractThunk.fulfilled.match(resultAction)) {
       endModal.close();
       setFeedbackMessage(
-        'Đã kết thúc hợp đồng thành công và giải phóng phòng về trạng thái AVAILABLE.'
+        'Đã kết thúc hợp đồng và chuyển phòng về trạng thái trống.'
       );
       // Đồng bộ lại danh sách theo bộ lọc & phân trang hiện tại
       void dispatch(
@@ -105,8 +105,8 @@ export function ContractListPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Quản lý hợp đồng thuê phòng"
-        subtitle="Theo dõi hợp đồng đang hiệu lực, lịch sử hợp đồng đã kết thúc và đồng bộ trạng thái phòng."
+        title="Hợp đồng thuê phòng"
+        subtitle="Quản lý hợp đồng đang hiệu lực và tra cứu lịch sử thuê phòng."
         action={
           <>
             <Button
@@ -122,7 +122,7 @@ export function ContractListPage() {
               leftIcon={<Plus className="h-4 w-4" />}
               onClick={() => navigate(ROUTES.OWNER_CONTRACTS_NEW)}
             >
-              Tạo hợp đồng mới
+              Tạo hợp đồng
             </Button>
           </>
         }
@@ -130,25 +130,22 @@ export function ContractListPage() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
-          label="Tổng hợp đồng (theo bộ lọc)"
+          label="Tổng số hợp đồng"
           value={meta.total}
           helper={`Trang ${meta.page} / ${Math.max(1, meta.totalPages)}`}
-          icon={<FileSignature className="h-5 w-5" />}
-          accent="blue"
+          icon={<FileSignature className="h-4 w-4" />}
         />
         <StatCard
-          label="Đang hiệu lực (trang hiện tại)"
+          label="Đang hiệu lực (trang này)"
           value={activeInPage}
-          helper="Mỗi phòng chỉ có tối đa 1 hợp đồng ACTIVE"
-          icon={<FileCheck2 className="h-5 w-5" />}
-          accent="emerald"
+          helper="Mỗi phòng tối đa 1 hợp đồng hiệu lực"
+          icon={<FileCheck2 className="h-4 w-4" />}
         />
         <StatCard
-          label="Đã kết thúc (trang hiện tại)"
+          label="Đã kết thúc (trang này)"
           value={endedInPage}
-          helper="Lưu trữ lịch sử, không xóa cứng"
-          icon={<FileX2 className="h-5 w-5" />}
-          accent="slate"
+          helper="Lưu trữ đầy đủ lịch sử thuê"
+          icon={<FileX2 className="h-4 w-4" />}
         />
       </div>
 
@@ -183,8 +180,8 @@ export function ContractListPage() {
               onChange={(e) => handleStatusChange(e.target.value as '' | ContractStatus)}
               options={[
                 { value: '', label: 'Tất cả trạng thái' },
-                { value: 'ACTIVE', label: 'Đang hiệu lực (ACTIVE)' },
-                { value: 'ENDED', label: 'Đã kết thúc (ENDED)' },
+                { value: 'ACTIVE', label: 'Đang hiệu lực' },
+                { value: 'ENDED', label: 'Đã kết thúc' },
               ]}
             />
           </div>
