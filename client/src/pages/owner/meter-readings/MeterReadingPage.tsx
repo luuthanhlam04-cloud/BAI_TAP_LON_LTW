@@ -24,6 +24,8 @@ type TrangThaiTaiPhong =
   | { trangThai: 'loi'; thongBao: string };
 
 const oNhap = 'block min-w-0 space-y-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-200';
+const thongBaoPhang = 'rounded-none! border-x-0! border-b-0! bg-transparent! px-0!';
+const khungTrongPhang = 'border-y border-stone-200 dark:border-zinc-800 [&>div]:rounded-none [&>div]:border-0 [&>div]:bg-transparent';
 
 // Mã dòng độc lập với mã phòng để kết quả vẫn đúng khi đổi hoặc xóa dòng.
 function taoDongNhap(maDong: number): DongNhapChiSo {
@@ -144,7 +146,7 @@ export function MeterReadingPage() {
 
       {taiPhong.trangThai === 'dangTai' && <Loading label="Đang tải danh sách phòng..." />}
       {taiPhong.trangThai === 'loi' && (
-        <Alert variant="danger" title="Không tải được danh sách phòng">
+        <Alert variant="danger" title="Không tải được danh sách phòng" className={thongBaoPhang}>
           <p>{taiPhong.thongBao}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => {
             datTaiPhong({ trangThai: 'dangTai' });
@@ -153,11 +155,13 @@ export function MeterReadingPage() {
         </Alert>
       )}
       {taiPhong.trangThai === 'daTai' && taiPhong.cacPhong.length === 0 && (
-        <EmptyState title="Chưa có phòng đang cho thuê" description="Phòng sẽ xuất hiện ở đây khi có hợp đồng đang hoạt động." />
+        <div className={khungTrongPhang}>
+          <EmptyState title="Chưa có phòng đang cho thuê" description="Phòng sẽ xuất hiện ở đây khi có hợp đồng đang hoạt động." />
+        </div>
       )}
       {taiPhong.trangThai === 'daTai' && taiPhong.cacPhong.length > 0 && (
         <form noValidate onSubmit={guiChiSo} className="space-y-5" aria-busy={dangGhi}>
-          <div className="space-y-5 rounded-xl border border-stone-200 bg-white p-4 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <label className={`${oNhap} w-full sm:w-52`}>
                 <span>Kỳ ghi chỉ số</span>
@@ -170,7 +174,11 @@ export function MeterReadingPage() {
               </Button>
             </div>
 
-            {cacDong.length === 0 && <EmptyState title="Chưa có dòng nhập chỉ số" description="Chọn Thêm phòng để bắt đầu." />}
+            {cacDong.length === 0 && (
+              <div className={khungTrongPhang}>
+                <EmptyState title="Chưa có dòng nhập chỉ số" description="Chọn Thêm phòng để bắt đầu." />
+              </div>
+            )}
             {cacDong.length > 0 && (
               <ul className="divide-y divide-stone-200 border-y border-stone-200 dark:divide-zinc-800 dark:border-zinc-800" aria-label="Các dòng nhập chỉ số">
                 {cacDong.map((dong, viTri) => {
@@ -222,9 +230,9 @@ export function MeterReadingPage() {
             </div>
           </div>
 
-          {loiGui && <Alert variant="danger" title="Chưa lưu được chỉ số">{loiGui}</Alert>}
+          {loiGui && <Alert variant="danger" title="Chưa lưu được chỉ số" className={thongBaoPhang}>{loiGui}</Alert>}
           {thongKe && (
-            <Alert variant={thongKe.failed > 0 ? 'warning' : 'success'} title="Kết quả lần lưu gần nhất">
+            <Alert variant={thongKe.failed > 0 ? 'warning' : 'success'} title="Kết quả lần lưu gần nhất" className={thongBaoPhang}>
               {thongKe.succeeded}/{thongKe.total} dòng đã lưu · {thongKe.failed} dòng có lỗi
             </Alert>
           )}

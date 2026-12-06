@@ -5,7 +5,6 @@ import { Loading } from '../../../components/common/Loading';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
-import { Card, CardBody, CardHeader } from '../../../components/ui/Card';
 import { ROUTES } from '../../../constants/routes';
 import { useAppDispatch, useAppSelector } from '../../../store';
 import { taiChiTietHoaDonChuNha } from '../../../store/slices/invoiceSlice';
@@ -13,23 +12,23 @@ import type { KhoanTieuThu } from '../../../types/billing';
 import { formatDateVN, formatNumberVN, formatVnd } from '../../../utils/format';
 import { InvoiceStatusBadge } from './InvoiceStatusBadge';
 
+const khungTrongPhang = 'border-t border-stone-200 dark:border-zinc-800 [&>div]:rounded-none [&>div]:border-0 [&>div]:bg-transparent';
+
 // Hiển thị từng giá trị snapshot mà Backend đã lưu cho điện hoặc nước.
 function ChiTietTieuThu({ tieuDe, donVi, khoan }: { tieuDe: string; donVi: string; khoan: KhoanTieuThu }) {
   return (
-    <Card>
-      <CardHeader title={tieuDe} />
-      <CardBody>
-        <dl className="space-y-2.5 text-sm">
-          <div className="flex justify-between gap-3"><dt>Chỉ số trước</dt><dd>{formatNumberVN(khoan.previous)} {donVi}</dd></div>
-          <div className="flex justify-between gap-3"><dt>Chỉ số mới</dt><dd>{formatNumberVN(khoan.current)} {donVi}</dd></div>
-          <div className="flex justify-between gap-3"><dt>Mức sử dụng</dt><dd>{formatNumberVN(khoan.usage)} {donVi}</dd></div>
-          <div className="flex justify-between gap-3"><dt>Đơn giá</dt><dd>{formatVnd(khoan.unitPrice)}/{donVi}</dd></div>
-          <div className="flex justify-between gap-3 border-t border-stone-200 pt-3 font-semibold dark:border-zinc-800">
-            <dt>Thành tiền</dt><dd>{formatVnd(khoan.amount)}</dd>
-          </div>
-        </dl>
-      </CardBody>
-    </Card>
+    <section className="min-w-0 py-5 md:px-6 md:first:pl-0 md:last:pr-0">
+      <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">{tieuDe}</h2>
+      <dl className="space-y-2.5 text-sm">
+        <div className="flex justify-between gap-3"><dt>Chỉ số trước</dt><dd>{formatNumberVN(khoan.previous)} {donVi}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Chỉ số mới</dt><dd>{formatNumberVN(khoan.current)} {donVi}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Mức sử dụng</dt><dd>{formatNumberVN(khoan.usage)} {donVi}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Đơn giá</dt><dd>{formatVnd(khoan.unitPrice)}/{donVi}</dd></div>
+        <div className="flex justify-between gap-3 border-t border-stone-200 pt-3 font-semibold dark:border-zinc-800">
+          <dt>Thành tiền</dt><dd>{formatVnd(khoan.amount)}</dd>
+        </div>
+      </dl>
+    </section>
   );
 }
 
@@ -54,7 +53,7 @@ export function InvoiceDetailPage() {
   const tieuDe = <PageHeader title="Chi tiết hóa đơn" backTo={veDanhSach} backLabel="Danh sách hóa đơn" />;
 
   if (!maHoaDon) {
-    return <section>{tieuDe}<EmptyState title="Thiếu mã hóa đơn" /></section>;
+    return <section>{tieuDe}<div className={khungTrongPhang}><EmptyState title="Thiếu mã hóa đơn" /></div></section>;
   }
   if (khoaDaGui !== khoaYeuCau || taiChiTiet.trangThai === 'idle' || taiChiTiet.trangThai === 'loading') {
     return <section>{tieuDe}<Loading label="Đang tải chi tiết hóa đơn..." /></section>;
@@ -63,7 +62,7 @@ export function InvoiceDetailPage() {
     return (
       <section>
         {tieuDe}
-        <Alert variant="danger" title="Không tải được chi tiết hóa đơn">
+        <Alert variant="danger" title="Không tải được chi tiết hóa đơn" className="rounded-none! border-x-0! border-b-0! bg-transparent! px-0!">
           <p>{taiChiTiet.loi ?? 'Vui lòng thử lại.'}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => datLanTai((lan) => lan + 1)}>Tải lại</Button>
         </Alert>
@@ -71,41 +70,40 @@ export function InvoiceDetailPage() {
     );
   }
   if (!hoaDon || hoaDon._id.toLowerCase() !== maHoaDon.toLowerCase()) {
-    return <section>{tieuDe}<EmptyState title="Không có dữ liệu cho hóa đơn này" /></section>;
+    return <section>{tieuDe}<div className={khungTrongPhang}><EmptyState title="Không có dữ liệu cho hóa đơn này" /></div></section>;
   }
 
   return (
     <section>
       {tieuDe}
-      <div className="space-y-5">
-        <Card>
-          <CardHeader title={`Kỳ ${hoaDon.period}`} action={<InvoiceStatusBadge status={hoaDon.status} isOverdue={hoaDon.isOverdue} />} />
-          <CardBody>
-            <dl className="grid gap-4 text-sm sm:grid-cols-3">
-              <div className="min-w-0"><dt className="text-zinc-500 dark:text-zinc-400">Mã phòng</dt><dd className="mt-1 break-all font-mono text-xs">{hoaDon.roomId}</dd></div>
-              <div><dt className="text-zinc-500 dark:text-zinc-400">Ngày phát hành</dt><dd className="mt-1 font-medium">{formatDateVN(hoaDon.issuedAt)}</dd></div>
-              <div><dt className="text-zinc-500 dark:text-zinc-400">Hạn thanh toán</dt><dd className="mt-1 font-medium">{formatDateVN(hoaDon.dueDate)}</dd></div>
-            </dl>
-          </CardBody>
-        </Card>
-        <div className="grid gap-5 md:grid-cols-2">
+      <div className="divide-y divide-stone-200 border-y border-stone-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <section className="space-y-4 py-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">Kỳ {hoaDon.period}</h2>
+            <InvoiceStatusBadge status={hoaDon.status} isOverdue={hoaDon.isOverdue} />
+          </div>
+          <dl className="grid gap-4 text-sm sm:grid-cols-3">
+            <div className="min-w-0"><dt className="text-zinc-500 dark:text-zinc-400">Mã phòng</dt><dd className="mt-1 break-all font-mono text-xs">{hoaDon.roomId}</dd></div>
+            <div><dt className="text-zinc-500 dark:text-zinc-400">Ngày phát hành</dt><dd className="mt-1 font-medium">{formatDateVN(hoaDon.issuedAt)}</dd></div>
+            <div><dt className="text-zinc-500 dark:text-zinc-400">Hạn thanh toán</dt><dd className="mt-1 font-medium">{formatDateVN(hoaDon.dueDate)}</dd></div>
+          </dl>
+        </section>
+        <div className="grid divide-y divide-stone-200 md:grid-cols-2 md:divide-x md:divide-y-0 dark:divide-zinc-800">
           <ChiTietTieuThu tieuDe="Tiền điện" donVi="kWh" khoan={hoaDon.electricity} />
           <ChiTietTieuThu tieuDe="Tiền nước" donVi="m³" khoan={hoaDon.water} />
         </div>
-        <Card>
-          <CardHeader title="Các khoản thanh toán" />
-          <CardBody>
-            <dl className="space-y-2.5 text-sm tabular-nums">
-              <div className="flex justify-between gap-3"><dt>Tiền thuê phòng</dt><dd>{formatVnd(hoaDon.rentAmount)}</dd></div>
-              <div className="flex justify-between gap-3"><dt>Tiền điện</dt><dd>{formatVnd(hoaDon.electricity.amount)}</dd></div>
-              <div className="flex justify-between gap-3"><dt>Tiền nước</dt><dd>{formatVnd(hoaDon.water.amount)}</dd></div>
-              <div className="flex justify-between gap-3"><dt>Phí dịch vụ</dt><dd>{formatVnd(hoaDon.serviceFee)}</dd></div>
-              <div className="flex justify-between gap-3 border-t border-stone-200 pt-3 text-base font-semibold dark:border-zinc-800">
-                <dt>Tổng tiền</dt><dd className="text-teal-800 dark:text-teal-300">{formatVnd(hoaDon.totalAmount)}</dd>
-              </div>
-            </dl>
-          </CardBody>
-        </Card>
+        <section className="py-5">
+          <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">Các khoản thanh toán</h2>
+          <dl className="space-y-2.5 text-sm tabular-nums">
+            <div className="flex justify-between gap-3"><dt>Tiền thuê phòng</dt><dd>{formatVnd(hoaDon.rentAmount)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Tiền điện</dt><dd>{formatVnd(hoaDon.electricity.amount)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Tiền nước</dt><dd>{formatVnd(hoaDon.water.amount)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Phí dịch vụ</dt><dd>{formatVnd(hoaDon.serviceFee)}</dd></div>
+            <div className="flex justify-between gap-3 border-t border-stone-200 pt-3 text-base font-semibold dark:border-zinc-800">
+              <dt>Tổng tiền</dt><dd className="text-teal-800 dark:text-teal-300">{formatVnd(hoaDon.totalAmount)}</dd>
+            </div>
+          </dl>
+        </section>
       </div>
     </section>
   );

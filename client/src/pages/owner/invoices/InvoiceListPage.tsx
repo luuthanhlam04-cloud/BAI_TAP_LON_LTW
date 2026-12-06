@@ -80,15 +80,17 @@ export function InvoiceListPage() {
       </div>
 
       {coLoi ? (
-        <Alert variant="danger" title="Không tải được danh sách hóa đơn">
+        <Alert variant="danger" title="Không tải được danh sách hóa đơn" className="rounded-none! border-x-0! border-b-0! bg-transparent! px-0!">
           <p>{taiDanhSach.loi ?? 'Vui lòng thử lại.'}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => datLanTai((lan) => lan + 1)}>Tải lại</Button>
         </Alert>
       ) : (
         <>
-          <Table columns={cacCot} data={danhSach} rowKey={(hoaDon) => hoaDon._id} isLoading={dangTai}
-            emptyTitle={trangThai ? 'Không có hóa đơn theo bộ lọc' : 'Chưa có hóa đơn để hiển thị'}
-            emptyAction={trang > 1 ? <Button variant="outline" onClick={() => doiTrang(1)}>Về trang đầu</Button> : undefined} />
+          <div className="border-y border-stone-200 dark:border-zinc-800 [&>div]:rounded-none [&>div]:border-0 [&>div]:bg-transparent">
+            <Table columns={cacCot} data={danhSach} rowKey={(hoaDon) => hoaDon._id} isLoading={dangTai}
+              emptyTitle={trangThai ? 'Không có hóa đơn theo bộ lọc' : 'Chưa có hóa đơn để hiển thị'}
+              emptyAction={trang > 1 ? <Button variant="outline" onClick={() => doiTrang(1)}>Về trang đầu</Button> : undefined} />
+          </div>
           {!dangTai && phanTrang && danhSach.length > 0 && (
             <Pagination meta={phanTrang} onPageChange={(trangMoi) => doiTrang(trangMoi)} />
           )}
