@@ -8,6 +8,11 @@ import {
   ownerContractRouter,
   tenantContractRouter,
 } from './modules/contracts/contract.route';
+import {
+  boDinhTuyenHoaDonChuNha,
+  boDinhTuyenHoaDonNguoiThue,
+} from './modules/invoices/invoice.route';
+import { boDinhTuyenChiSo } from './modules/meter-readings/meter.route';
 
 const app = express();
 
@@ -42,6 +47,11 @@ app.get('/api/v1/health', (_req: Request, res: Response) => {
 // Module routes (Tech Lead — Contract Management)
 app.use('/api/v1/contracts', ownerContractRouter);
 app.use('/api/v1/tenant/contracts', tenantContractRouter);
+
+// Gắn API ghi chỉ số và hóa đơn trước middleware xử lý đường dẫn không tồn tại.
+app.use('/api/v1/meter-readings', boDinhTuyenChiSo);
+app.use('/api/v1/invoices', boDinhTuyenHoaDonChuNha);
+app.use('/api/v1/tenant/invoices', boDinhTuyenHoaDonNguoiThue);
 
 // 404 & Centralized Error Handler
 app.use(notFoundHandler);
