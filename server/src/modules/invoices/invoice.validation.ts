@@ -32,7 +32,9 @@ export const luocDoTaoHoaDon = luocDoYeuCauTaoHoaDon.transform(({ roomId, period
 }));
 
 export const luocDoTaoHoaDonHangLoat = luocDoYeuCauTaoHoaDon.omit({ roomId: true }).extend({
-  roomIds: z.array(z.unknown(), 'Danh sách mã phòng phải là một mảng'),
+  roomIds: z.array(z.unknown(), 'Danh sách mã phòng phải là một mảng')
+    .min(1, 'Danh sách mã phòng phải có ít nhất 1 dòng')
+    .max(50, 'Danh sách mã phòng chỉ được có tối đa 50 dòng'),
 }).transform(({ roomIds, period, dueDate }) => ({
   roomIds, period, dueDate,
 }));

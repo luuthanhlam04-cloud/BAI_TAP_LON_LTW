@@ -28,7 +28,7 @@ function tachSoThapPhan(giaTri: number) {
   return { heSo: BigInt(phanNguyen + phanLe), bacMu: Number(soMu) - phanLe.length };
 }
 
-// Tính tiền theo phần chênh lệch chỉ số và chỉ chấp nhận kết quả VND nguyên.
+// Giữ nguyên chênh lệch chỉ số và làm tròn half-up một lần cho thành tiền.
 function tinhKhoanTieuThu(chiSoTruoc: number, chiSoMoi: number, donGia: number, loai: 'điện' | 'nước') {
   if (chiSoMoi < chiSoTruoc) {
     throw new RangeError(`Chỉ số ${loai} mới không được thấp hơn chỉ số kỳ trước`);
@@ -42,11 +42,9 @@ function tinhKhoanTieuThu(chiSoTruoc: number, chiSoMoi: number, donGia: number, 
   const mauSo = 10n ** BigInt(-bacMuChung);
   const tienTheoTyLe = chenhLech * BigInt(donGia);
 
-  if (tienTheoTyLe % mauSo !== 0n) {
-    throw new RangeError(`Tiền ${loai} phải là số nguyên VND`);
-  }
-
-  const thanhTien = Number(tienTheoTyLe / mauSo);
+  const tienNguyen = tienTheoTyLe / mauSo;
+  const phanDu = tienTheoTyLe % mauSo;
+  const thanhTien = Number(tienNguyen + (phanDu * 2n >= mauSo ? 1n : 0n));
   if (!Number.isSafeInteger(thanhTien)) {
     throw new RangeError(`Tiền ${loai} vượt phạm vi số nguyên an toàn`);
   }

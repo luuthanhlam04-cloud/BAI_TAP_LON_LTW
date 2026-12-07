@@ -10,6 +10,7 @@ import { ContractModel } from '../contracts/contract.model';
 import { MeterReadingModel } from '../meter-readings/meterReading.model';
 import { PropertyModel } from '../properties/property.model';
 import { RoomModel } from '../rooms/room.model';
+import { UserModel } from '../users/user.model';
 import { tinhTienHoaDon } from './invoice.calculation';
 import { InvoiceModel } from './invoice.model';
 import {
@@ -162,13 +163,14 @@ export async function taoHoaDonMotPhong(nguoiDung: NguoiDungHoaDon, duLieu: DuLi
 export async function taoHoaDonHangLoat(
   nguoiDung: NguoiDungHoaDon,
   { roomIds: cacMaPhong, period: ky, dueDate: hanThanhToan }: DuLieuTaoHoaDonHangLoat,
+  requestId: string,
 ) {
   const maChuNha = layMaChuNha(nguoiDung);
   const mocKy = kiemTraKyPhatHanh(ky);
   const ketQua: KetQuaTaoHoaDon[] = [];
   let soThanhCong = 0;
 
-  for (const maPhongTho of cacMaPhong) {
+  for (const [viTri, maPhongTho] of cacMaPhong.entries()) {
     const maPhong = luocDoMaPhongHoaDon.safeParse(maPhongTho);
     if (!maPhong.success) {
       ketQua.push({
@@ -186,7 +188,21 @@ export async function taoHoaDonHangLoat(
       ketQua.push({ roomId: maPhong.data, success: true, invoiceId: String(hoaDon._id) });
       soThanhCong += 1;
     } catch (loi) {
-      const thongTinLoi = loi instanceof AppError && loi.status < 500
+      const loiNghiepVu = loi instanceof AppError && loi.status < 500;
+      if (!loiNghiepVu) {
+        const loaiLoiMongo = loi instanceof mongo.MongoServerError;
+        console.error('[BillingBulkRowError]', {
+          requestId,
+          operation: 'invoices.generate-bulk',
+          period: ky,
+          row: viTri + 1,
+          errorType: loaiLoiMongo ? 'MongoServerError' : loi instanceof AppError ? 'AppError' : 'UnexpectedError',
+          ...(loaiLoiMongo && typeof loi.code === 'number' && Number.isSafeInteger(loi.code)
+            ? { technicalCode: loi.code }
+            : {}),
+        });
+      }
+      const thongTinLoi = loiNghiepVu
         ? { code: loi.code, message: loi.message }
         : { code: ERROR_CODES.INTERNAL_ERROR, message: 'Không thể phát hành hóa đơn cho phòng này' };
       ketQua.push({ roomId: maPhong.data, success: false, error: thongTinLoi });
@@ -212,6 +228,31 @@ function themTinhTrangQuaHan<T extends { status: string; dueDate: Date }>(hoaDon
   return { ...hoaDon, isOverdue: hoaDon.status === 'UNPAID' && hoaDon.dueDate < dauNgay };
 }
 
+async function themThongTinHoaDonChuNha<T extends { roomId: unknown; tenantId: unknown }>(cacHoaDon: T[]) {
+  if (!cacHoaDon.length) return [];
+
+  const maPhong = [...new Set(cacHoaDon.map((hoaDon) => String(hoaDon.roomId)))];
+  const maNguoiThue = [...new Set(cacHoaDon.map((hoaDon) => String(hoaDon.tenantId)))];
+  const [cacPhong, cacNguoiThue] = await Promise.all([
+    RoomModel.find({ _id: { $in: maPhong } }).select('name').lean(),
+    UserModel.find({ _id: { $in: maNguoiThue } }).select('fullName phone').lean(),
+  ]);
+  const phongTheoMa = new Map(cacPhong.map((phong) => [String(phong._id), { name: phong.name }]));
+  const nguoiThueTheoMa = new Map(cacNguoiThue.map((nguoiThue) => [
+    String(nguoiThue._id), { fullName: nguoiThue.fullName, phone: nguoiThue.phone },
+  ]));
+
+  return cacHoaDon.map((hoaDon) => {
+    const roomId = String(hoaDon.roomId);
+    const tenantId = String(hoaDon.tenantId);
+    return {
+      ...hoaDon, roomId, tenantId,
+      room: phongTheoMa.get(roomId) ?? null,
+      tenant: nguoiThueTheoMa.get(tenantId) ?? null,
+    };
+  });
+}
+
 // Lọc và phân trang trong phạm vi quyền trước khi đưa kết quả ra API.
 export async function lietKeHoaDon(nguoiDung: NguoiDungHoaDon, boLoc: BoLocHoaDon) {
   const phamVi = layPhamViHoaDon(nguoiDung);
@@ -224,8 +265,9 @@ export async function lietKeHoaDon(nguoiDung: NguoiDungHoaDon, boLoc: BoLocHoaDo
     ? await InvoiceModel.find(truyVan).sort({ period: -1, issuedAt: -1, _id: -1 }).skip(viTri).limit(gioiHan).lean()
     : [];
 
+  const duLieu = cacHoaDon.map((hoaDon) => themTinhTrangQuaHan(hoaDon, dauNgay));
   return {
-    data: cacHoaDon.map((hoaDon) => themTinhTrangQuaHan(hoaDon, dauNgay)),
+    data: nguoiDung?.role === 'OWNER' ? await themThongTinHoaDonChuNha(duLieu) : duLieu,
     meta: buildPaginationMeta(trang, gioiHan, tongSo),
   };
 }
@@ -242,5 +284,10 @@ export async function layChiTietHoaDon(nguoiDung: NguoiDungHoaDon, maHoaDon: str
   }
 
   const dauNgay = parseBusinessDate(dinhDangNgayVietNam.format(new Date()));
-  return themTinhTrangQuaHan(hoaDon, dauNgay);
+  const duLieu = themTinhTrangQuaHan(hoaDon, dauNgay);
+  if (nguoiDung?.role === 'OWNER') {
+    const [chiTiet] = await themThongTinHoaDonChuNha([duLieu]);
+    return chiTiet;
+  }
+  return duLieu;
 }
