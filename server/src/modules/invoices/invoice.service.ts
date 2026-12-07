@@ -61,14 +61,12 @@ function layMaChuNha(nguoiDung: NguoiDungHoaDon) {
 }
 
 // Xét kỳ chung một lần để mọi phòng trong lô dùng cùng mốc ngày Việt Nam.
+// Chỉ chặn kỳ tương lai; cho phép phát hành hóa đơn cho tháng hiện tại khi đã có chỉ số.
 function kiemTraKyPhatHanh(ky: string) {
   const mocKy = layMocKyHoaDon(ky);
   const hienTai = new Date();
   if (hienTai < mocKy.dauKy) {
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Chưa thể phát hành hóa đơn cho kỳ tương lai');
-  }
-  if (hienTai < mocKy.dauNgayCuoi) {
-    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Kỳ này chỉ đủ điều kiện phát hành từ ngày cuối tháng');
   }
   return mocKy;
 }

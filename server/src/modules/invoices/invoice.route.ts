@@ -12,9 +12,3 @@ boDinhTuyenHoaDonChuNha.post('/generate', validate({ body: luocDoTaoHoaDon }), a
 boDinhTuyenHoaDonChuNha.post('/generate-bulk', validate({ body: luocDoTaoHoaDonHangLoat }), asyncHandler(phatHanhHoaDonHangLoat));
 boDinhTuyenHoaDonChuNha.get('/', validate({ query: luocDoBoLocHoaDon }), asyncHandler(danhSachHoaDon));
 boDinhTuyenHoaDonChuNha.get('/:id', validate({ params: luocDoMaHoaDon }), asyncHandler(chiTietHoaDon));
-
-// Người thuê chỉ có hai đường dẫn đọc hóa đơn của mình.
-export const boDinhTuyenHoaDonNguoiThue = Router();
-boDinhTuyenHoaDonNguoiThue.use(authenticate, authorize('TENANT'));
-boDinhTuyenHoaDonNguoiThue.get('/', validate({ query: luocDoBoLocHoaDon }), asyncHandler(danhSachHoaDon));
-boDinhTuyenHoaDonNguoiThue.get('/:id', validate({ params: luocDoMaHoaDon }), asyncHandler(chiTietHoaDon));
