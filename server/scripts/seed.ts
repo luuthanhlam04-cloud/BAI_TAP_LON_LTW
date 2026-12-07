@@ -219,7 +219,7 @@ async function seed() {
     });
   }
 
-  await ensureBaseline({
+  const p101Baseline = await ensureBaseline({
     roomId: roomP101._id,
     contractId: activeContract._id,
     electricityCurrent: 1200,
@@ -227,6 +227,32 @@ async function seed() {
     recordedBy: owner._id,
     recordedAt: parseBusinessDate('2026-10-01'),
   });
+
+  if (
+    String(activeContract.ownerId) === String(owner._id) &&
+    String(activeContract.tenantId) === String(tenant1._id) &&
+    activeContract.startDate.getTime() === parseBusinessDate('2026-10-01').getTime()
+  ) {
+    const recordedAt = parseBusinessDate('2026-10-31');
+    await MeterReadingModel.updateOne(
+      { contractId: activeContract._id, period: '2026-10' },
+      {
+        $setOnInsert: {
+          roomId: roomP101._id,
+          readingType: 'MONTHLY',
+          electricityPrevious: p101Baseline.electricityCurrent,
+          electricityCurrent: p101Baseline.electricityCurrent + 40,
+          waterPrevious: p101Baseline.waterCurrent,
+          waterCurrent: p101Baseline.waterCurrent + 4,
+          recordedBy: owner._id,
+          recordedAt,
+          createdAt: recordedAt,
+          updatedAt: recordedAt,
+        },
+      },
+      { upsert: true, timestamps: false },
+    );
+  }
 
   await RoomModel.findByIdAndUpdate(roomP101._id, { $set: { status: 'OCCUPIED' } });
 
