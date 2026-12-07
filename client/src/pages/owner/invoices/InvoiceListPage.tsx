@@ -5,6 +5,7 @@ import { Table, type TableColumn } from '../../../components/common/Table';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { ROUTES } from '../../../constants/routes';
 import { useAppDispatch, useAppSelector } from '../../../store';
@@ -30,22 +31,26 @@ export function InvoiceListPage() {
   const [lanTai, datLanTai] = useState(0);
   const [moPhatHanh, datMoPhatHanh] = useState(false);
 
+  const thamSoKy = thamSo.get('period') ?? '';
+  const ky = /^\d{4}-(0[1-9]|1[0-2])$/.test(thamSoKy) && Number(thamSoKy.slice(0, 4)) >= 100
+    ? thamSoKy
+    : undefined;
   const thamSoTrangThai = thamSo.get('status');
   const trangThai = thamSoTrangThai === 'UNPAID' || thamSoTrangThai === 'PAID' ? thamSoTrangThai : undefined;
   const trangNhap = Number(thamSo.get('page'));
   const trang = Number.isSafeInteger(trangNhap) && trangNhap > 0 ? trangNhap : 1;
-  const khoaYeuCau = `${trangThai ?? ''}:${trang}:${lanTai}`;
+  const khoaYeuCau = `${ky ?? ''}:${trangThai ?? ''}:${trang}:${lanTai}`;
 
   useEffect(() => {
-    const yeuCau = guiHanhDong(taiDanhSachHoaDonChuNha({ page: trang, status: trangThai }));
+    const yeuCau = guiHanhDong(taiDanhSachHoaDonChuNha({ page: trang, period: ky, status: trangThai }));
     datKhoaDaGui(khoaYeuCau);
     return () => { yeuCau.abort(); };
-  }, [guiHanhDong, khoaYeuCau, trang, trangThai]);
+  }, [guiHanhDong, khoaYeuCau, ky, trang, trangThai]);
 
-  // Đổi trạng thái luôn tải lại từ trang đầu của bộ lọc mới.
-  function doiTrang(trangMoi: number, boLoc: TrangThaiHoaDon | '' = trangThai ?? '') {
+  function doiTrang(trangMoi: number, kyMoi = ky ?? '', trangThaiMoi = trangThai ?? '') {
     const thamSoMoi = new URLSearchParams();
-    if (boLoc) thamSoMoi.set('status', boLoc);
+    if (kyMoi) thamSoMoi.set('period', kyMoi);
+    if (trangThaiMoi) thamSoMoi.set('status', trangThaiMoi);
     if (trangMoi > 1) thamSoMoi.set('page', String(trangMoi));
     datThamSo(thamSoMoi);
   }
@@ -81,10 +86,20 @@ export function InvoiceListPage() {
         <InvoiceGenerationForm search={truyVan} onClose={() => datMoPhatHanh(false)}
           onIssued={() => datLanTai((lan) => lan + 1)} />
       )}
-      <div className="mb-4 w-full max-w-xs space-y-1.5">
-        <label htmlFor="loc-trang-thai-hoa-don" className="text-sm font-medium text-zinc-700 dark:text-zinc-200">Trạng thái thanh toán</label>
-        <Select id="loc-trang-thai-hoa-don" value={trangThai ?? ''} options={luaChonTrangThai}
-          onChange={(suKien) => doiTrang(1, suKien.target.value as TrangThaiHoaDon | '')} />
+      <div className="mb-4 flex flex-wrap gap-4">
+        <div className="w-full max-w-xs space-y-1.5">
+          <label htmlFor="loc-ky-hoa-don" className="text-sm font-medium text-zinc-700 dark:text-zinc-200">Kỳ hóa đơn</label>
+          <div className="flex items-center gap-2">
+            <Input id="loc-ky-hoa-don" type="month" value={ky ?? ''}
+              onChange={(suKien) => doiTrang(1, suKien.target.value)} />
+            {ky && <Button variant="outline" onClick={() => doiTrang(1, '')}>Xóa kỳ</Button>}
+          </div>
+        </div>
+        <div className="w-full max-w-xs space-y-1.5">
+          <label htmlFor="loc-trang-thai-hoa-don" className="text-sm font-medium text-zinc-700 dark:text-zinc-200">Trạng thái thanh toán</label>
+          <Select id="loc-trang-thai-hoa-don" value={trangThai ?? ''} options={luaChonTrangThai}
+            onChange={(suKien) => doiTrang(1, ky, suKien.target.value as TrangThaiHoaDon | '')} />
+        </div>
       </div>
 
       {coLoi ? (
@@ -96,7 +111,7 @@ export function InvoiceListPage() {
         <>
           <div className="mb-4">
             <Table columns={cacCot} data={danhSach} rowKey={(hoaDon) => hoaDon._id} isLoading={dangTai}
-              emptyTitle={trangThai ? 'Không có hóa đơn theo bộ lọc' : 'Chưa có hóa đơn để hiển thị'}
+              emptyTitle={ky || trangThai ? 'Không có hóa đơn theo bộ lọc' : 'Chưa có hóa đơn để hiển thị'}
               emptyAction={trang > 1 ? <Button variant="outline" onClick={() => doiTrang(1)}>Về trang đầu</Button> : undefined} />
           </div>
           {!dangTai && phanTrang && danhSach.length > 0 && (
