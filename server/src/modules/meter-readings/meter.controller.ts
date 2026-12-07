@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
+import type { z } from 'zod';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { ERROR_CODES, type ErrorCode } from '../../utils/errorCodes';
 import { ghiChiSoMotPhong } from './meter.service';
-import { luocDoDongChiSoCongTo, luocDoTaoNhieuChiSoCongTo } from './meter.validation';
+import { luocDoDongChiSoCongTo, type luocDoTaoNhieuChiSoCongTo } from './meter.validation';
 
 type KetQuaGhiChiSo =
   | { roomId: string; success: true; readingId: string }
@@ -16,17 +17,8 @@ export async function ghiChiSoHangLoat(yeuCau: Request, phanHoi: Response) {
     throw new AppError(401, ERROR_CODES.AUTH_UNAUTHORIZED, 'Cần đăng nhập để ghi chỉ số');
   }
 
-  // Chỉ từ chối cả lô khi kỳ chung hoặc cấu trúc yêu cầu không hợp lệ.
-  const khungDuLieu = luocDoTaoNhieuChiSoCongTo.safeParse(yeuCau.body);
-  if (!khungDuLieu.success) {
-    const chiTiet = khungDuLieu.error.issues.map((loi) => ({
-      field: loi.path.join('.'),
-      message: loi.message,
-    }));
-    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Dữ liệu ghi chỉ số hàng loạt không hợp lệ', chiTiet);
-  }
-
-  const { period: kyGhi, readings: cacDong } = khungDuLieu.data;
+  const { period: kyGhi, readings: cacDong } =
+    yeuCau.validated?.body as z.output<typeof luocDoTaoNhieuChiSoCongTo>;
   const ketQua: KetQuaGhiChiSo[] = [];
   let soDongThanhCong = 0;
 

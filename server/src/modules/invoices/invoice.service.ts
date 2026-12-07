@@ -1,5 +1,5 @@
 import { mongo } from 'mongoose';
-import { ZodError, type z } from 'zod';
+import { ZodError } from 'zod';
 import type { AuthenticatedUser } from '../../types/express';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
@@ -11,13 +11,15 @@ import { MeterReadingModel } from '../meter-readings/meterReading.model';
 import { PropertyModel } from '../properties/property.model';
 import { RoomModel } from '../rooms/room.model';
 import { tinhTienHoaDon } from './invoice.calculation';
-import { InvoiceModel, type InvoiceStatus } from './invoice.model';
-import { luocDoTaoHoaDon } from './invoice.validation';
+import { InvoiceModel } from './invoice.model';
+import {
+  luocDoMaPhongHoaDon,
+  type BoLocHoaDon,
+  type DuLieuTaoHoaDon,
+  type DuLieuTaoHoaDonHangLoat,
+} from './invoice.validation';
 
 type NguoiDungHoaDon = Pick<AuthenticatedUser, 'sub' | 'role'> | undefined;
-type DuLieuTaoHoaDon = z.output<typeof luocDoTaoHoaDon>;
-type DuLieuTaoHoaDonHangLoat = Omit<DuLieuTaoHoaDon, 'roomId'> & { roomIds: unknown[] };
-type BoLocHoaDon = { page: number; limit: number; period?: string; status?: InvoiceStatus };
 type KetQuaTaoHoaDon =
   | { roomId: string; success: true; invoiceId: string }
   | { roomId: string | null; success: false; error: { code: ErrorCode; message: string } };
@@ -151,11 +153,9 @@ async function luuHoaDonMotPhong(
   }
 }
 
-// Kiểm tra yêu cầu phát hành riêng lẻ trước khi tra cứu dữ liệu của phòng.
-export async function taoHoaDonMotPhong(nguoiDung: NguoiDungHoaDon, duLieu: unknown) {
+export async function taoHoaDonMotPhong(nguoiDung: NguoiDungHoaDon, duLieu: DuLieuTaoHoaDon) {
   const maChuNha = layMaChuNha(nguoiDung);
-  const duLieuHopLe = luocDoTaoHoaDon.parse(duLieu);
-  return luuHoaDonMotPhong(maChuNha, duLieuHopLe, kiemTraKyPhatHanh(duLieuHopLe.period));
+  return luuHoaDonMotPhong(maChuNha, duLieu, kiemTraKyPhatHanh(duLieu.period));
 }
 
 // Lưu từng phòng độc lập và giữ nguyên vị trí của mỗi kết quả trong yêu cầu.
@@ -169,7 +169,7 @@ export async function taoHoaDonHangLoat(
   let soThanhCong = 0;
 
   for (const maPhongTho of cacMaPhong) {
-    const maPhong = luocDoTaoHoaDon.shape.roomId.safeParse(maPhongTho);
+    const maPhong = luocDoMaPhongHoaDon.safeParse(maPhongTho);
     if (!maPhong.success) {
       ketQua.push({
         roomId: null,
