@@ -1,7 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useLayoutEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Loading } from '../components/common/Loading';
 import { ROUTES } from '../constants/routes';
+import { useAuth } from '../hooks/useAuth';
+import { useAppDispatch } from '../store';
+import { datLaiHoaDon } from '../store/slices/invoiceSlice';
 import { ProtectedRoute } from './ProtectedRoute';
 
 // Route-level code splitting giảm kích thước bundle tải lần đầu
@@ -50,6 +53,16 @@ const ContractDetailPage = lazy(() =>
   }))
 );
 
+const MeterReadingPage = lazy(() =>
+  import('../pages/owner/meter-readings/MeterReadingPage').then((m) => ({ default: m.MeterReadingPage }))
+);
+const InvoiceListPage = lazy(() =>
+  import('../pages/owner/invoices/InvoiceListPage').then((m) => ({ default: m.InvoiceListPage }))
+);
+const InvoiceDetailPage = lazy(() =>
+  import('../pages/owner/invoices/InvoiceDetailPage').then((m) => ({ default: m.InvoiceDetailPage }))
+);
+
 /**
  * Hệ thống định tuyến toàn dự án theo Project Handbook V1.1.1 §18:
  * - Nested routes với PublicLayout, OwnerLayout, TenantLayout + <Outlet />
@@ -58,6 +71,15 @@ const ContractDetailPage = lazy(() =>
  * - Code splitting bằng React.lazy + Suspense
  */
 export function AppRouter() {
+  const { user: nguoiDung } = useAuth();
+  const guiHanhDong = useAppDispatch();
+  const maChuNha = nguoiDung?.role === 'OWNER' ? nguoiDung.id : undefined;
+
+  // Xóa dữ liệu hóa đơn của phiên trước khi trang của chủ nhà mới bắt đầu tải.
+  useLayoutEffect(() => {
+    guiHanhDong(datLaiHoaDon());
+  }, [guiHanhDong, maChuNha]);
+
   return (
     <BrowserRouter>
       <Suspense fallback={<Loading fullPage label="Đang tải trang..." />}>
@@ -198,36 +220,15 @@ export function AppRouter() {
               {/* Meter & Billing (Thành viên 4) */}
               <Route
                 path={ROUTES.OWNER_METERS}
-                element={
-                  <ModulePlaceholderPage
-                    title="Ghi chỉ số điện nước"
-                    moduleOwner="Thành viên 4 — Meter Reading & Billing"
-                    handbookSection="§15.6 & §25"
-                    description="Nhập chỉ số điện nước hàng tháng theo từng hợp đồng ACTIVE."
-                  />
-                }
+                element={<MeterReadingPage />}
               />
               <Route
                 path={ROUTES.OWNER_INVOICES}
-                element={
-                  <ModulePlaceholderPage
-                    title="Quản lý hóa đơn"
-                    moduleOwner="Thành viên 4 — Meter Reading & Billing"
-                    handbookSection="§15.7 & §26"
-                    description="Phát hành hóa đơn và theo dõi trạng thái thanh toán."
-                  />
-                }
+                element={<InvoiceListPage />}
               />
               <Route
                 path={ROUTES.OWNER_INVOICE_DETAIL}
-                element={
-                  <ModulePlaceholderPage
-                    title="Chi tiết hóa đơn"
-                    moduleOwner="Thành viên 4 — Meter Reading & Billing"
-                    handbookSection="§15.7"
-                    description="Xem chi tiết các khoản tiền snapshot trên hóa đơn."
-                  />
-                }
+                element={<InvoiceDetailPage />}
               />
 
               {/* Payment (Thành viên 5) */}
