@@ -1,4 +1,33 @@
-import { Schema, model } from 'mongoose';
+import mongoose, { Schema, type Document, type Model } from 'mongoose';
+
+export type InvoiceStatus = 'UNPAID' | 'PAID';
+
+export interface IInvoiceUtilityLine {
+  previous: number;
+  current: number;
+  usage: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface IInvoice extends Document {
+  _id: mongoose.Types.ObjectId;
+  roomId: mongoose.Types.ObjectId;
+  contractId: mongoose.Types.ObjectId;
+  tenantId: mongoose.Types.ObjectId;
+  ownerId: mongoose.Types.ObjectId;
+  period: string;
+  dueDate: Date;
+  rentAmount: number;
+  electricity: IInvoiceUtilityLine;
+  water: IInvoiceUtilityLine;
+  serviceFee: number;
+  totalAmount: number;
+  status: InvoiceStatus;
+  issuedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 const chiSoKhongAm = {
   type: Number,
@@ -19,7 +48,7 @@ const soTienDong = {
 } as const;
 
 // Điện và nước lưu cả chỉ số, đơn giá và thành tiền tại lúc phát hành.
-const luocDoKhoanTieuThu = new Schema({
+const luocDoKhoanTieuThu = new Schema<IInvoiceUtilityLine>({
   previous: chiSoKhongAm,
   current: chiSoKhongAm,
   usage: chiSoKhongAm,
@@ -27,7 +56,7 @@ const luocDoKhoanTieuThu = new Schema({
   amount: soTienDong,
 }, { _id: false });
 
-const luocDoHoaDon = new Schema({
+const luocDoHoaDon = new Schema<IInvoice>({
   roomId: { type: Schema.Types.ObjectId, ref: 'Room', required: [true, 'Thiếu mã phòng'], cast: 'Mã phòng không hợp lệ' },
   contractId: { type: Schema.Types.ObjectId, ref: 'Contract', required: [true, 'Thiếu mã hợp đồng'], cast: 'Mã hợp đồng không hợp lệ' },
   tenantId: { type: Schema.Types.ObjectId, ref: 'User', required: [true, 'Thiếu mã người thuê'], cast: 'Mã người thuê không hợp lệ' },
@@ -60,4 +89,6 @@ luocDoHoaDon.index({ tenantId: 1, status: 1 });
 luocDoHoaDon.index({ ownerId: 1, period: 1 });
 luocDoHoaDon.index({ ownerId: 1, status: 1, dueDate: 1 });
 
-export const Invoice = model('Invoice', luocDoHoaDon);
+export const InvoiceModel: Model<IInvoice> =
+  (mongoose.models.Invoice as Model<IInvoice> | undefined) ??
+  mongoose.model<IInvoice>('Invoice', luocDoHoaDon);

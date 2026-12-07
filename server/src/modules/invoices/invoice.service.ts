@@ -11,13 +11,13 @@ import { MeterReadingModel } from '../meter-readings/meterReading.model';
 import { PropertyModel } from '../properties/property.model';
 import { RoomModel } from '../rooms/room.model';
 import { tinhTienHoaDon } from './invoice.calculation';
-import { Invoice } from './invoice.model';
+import { InvoiceModel, type InvoiceStatus } from './invoice.model';
 import { luocDoTaoHoaDon } from './invoice.validation';
 
 type NguoiDungHoaDon = Pick<AuthenticatedUser, 'sub' | 'role'> | undefined;
 type DuLieuTaoHoaDon = z.output<typeof luocDoTaoHoaDon>;
 type DuLieuTaoHoaDonHangLoat = Omit<DuLieuTaoHoaDon, 'roomId'> & { roomIds: unknown[] };
-type BoLocHoaDon = { page: number; limit: number; period?: string; status?: 'UNPAID' | 'PAID' };
+type BoLocHoaDon = { page: number; limit: number; period?: string; status?: InvoiceStatus };
 type KetQuaTaoHoaDon =
   | { roomId: string; success: true; invoiceId: string }
   | { roomId: string | null; success: false; error: { code: ErrorCode; message: string } };
@@ -116,7 +116,7 @@ async function luuHoaDonMotPhong(
   if (!chiSo) {
     throw new AppError(409, ERROR_CODES.METER_PERIOD_MISSING, 'Chưa có bản ghi chỉ số tháng của hợp đồng cho kỳ này');
   }
-  if (await Invoice.exists({ roomId: phong._id, period: ky })) {
+  if (await InvoiceModel.exists({ roomId: phong._id, period: ky })) {
     throw new AppError(409, ERROR_CODES.INVOICE_DUPLICATE, 'Hóa đơn kỳ này đã tồn tại');
   }
 
@@ -133,7 +133,7 @@ async function luuHoaDonMotPhong(
 
   // Unique index xử lý cả trường hợp hai yêu cầu vượt qua kiểm tra trùng cùng lúc.
   try {
-    return await Invoice.create({
+    return await InvoiceModel.create({
       roomId: phong._id,
       contractId: hopDong._id,
       tenantId: hopDong.tenantId,
@@ -218,10 +218,10 @@ export async function lietKeHoaDon(nguoiDung: NguoiDungHoaDon, boLoc: BoLocHoaDo
   const { page: trang, limit: gioiHan, period: ky, status: trangThai } = boLoc;
   const truyVan = { ...phamVi, ...(ky && { period: ky }), ...(trangThai && { status: trangThai }) };
   const dauNgay = parseBusinessDate(dinhDangNgayVietNam.format(new Date()));
-  const tongSo = await Invoice.countDocuments(truyVan);
+  const tongSo = await InvoiceModel.countDocuments(truyVan);
   const viTri = (trang - 1) * gioiHan;
   const cacHoaDon = viTri < tongSo
-    ? await Invoice.find(truyVan).sort({ period: -1, issuedAt: -1, _id: -1 }).skip(viTri).limit(gioiHan).lean()
+    ? await InvoiceModel.find(truyVan).sort({ period: -1, issuedAt: -1, _id: -1 }).skip(viTri).limit(gioiHan).lean()
     : [];
 
   return {
@@ -233,9 +233,9 @@ export async function lietKeHoaDon(nguoiDung: NguoiDungHoaDon, boLoc: BoLocHoaDo
 // Chỉ đọc chi tiết thuộc phạm vi quyền. Tra cứu tồn tại để phân biệt 403 và 404.
 export async function layChiTietHoaDon(nguoiDung: NguoiDungHoaDon, maHoaDon: string) {
   const phamVi = layPhamViHoaDon(nguoiDung);
-  const hoaDon = await Invoice.findOne({ _id: maHoaDon, ...phamVi }).lean();
+  const hoaDon = await InvoiceModel.findOne({ _id: maHoaDon, ...phamVi }).lean();
   if (!hoaDon) {
-    if (await Invoice.exists({ _id: maHoaDon })) {
+    if (await InvoiceModel.exists({ _id: maHoaDon })) {
       throw new AppError(403, ERROR_CODES.AUTH_FORBIDDEN, 'Bạn không có quyền xem hóa đơn này');
     }
     throw new AppError(404, ERROR_CODES.INVOICE_NOT_FOUND, 'Không tìm thấy hóa đơn');
