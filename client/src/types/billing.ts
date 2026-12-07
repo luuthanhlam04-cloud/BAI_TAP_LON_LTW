@@ -48,6 +48,8 @@ export interface HoaDonPhatHanh {
 // Backend chỉ bổ sung cờ quá hạn vào kết quả đọc danh sách hoặc chi tiết.
 export interface Invoice extends HoaDonPhatHanh {
   isOverdue: boolean;
+  room?: { name: string } | null;
+  tenant?: { fullName: string; phone?: string } | null;
 }
 
 export interface DongGhiChiSo {
@@ -82,6 +84,15 @@ export interface ThongKeHangLoat {
   total: number;
   succeeded: number;
   failed: number;
+  requestId?: string;
+}
+
+export type ChiSoTheoKy = Omit<MeterReading, 'recordedBy' | 'createdAt' | 'updatedAt'>;
+
+export interface PhongPhatHanhHoaDon {
+  roomId: string;
+  roomName: string;
+  tenantName?: string;
 }
 
 interface DongThatBai {

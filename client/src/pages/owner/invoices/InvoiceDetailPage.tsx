@@ -12,8 +12,6 @@ import type { KhoanTieuThu } from '../../../types/billing';
 import { formatDateVN, formatNumberVN, formatVnd } from '../../../utils/format';
 import { InvoiceStatusBadge } from './InvoiceStatusBadge';
 
-const khungTrongPhang = 'border-t border-stone-200 dark:border-zinc-800 [&>div]:rounded-none [&>div]:border-0 [&>div]:bg-transparent';
-
 // Hiển thị từng giá trị snapshot mà Backend đã lưu cho điện hoặc nước.
 function ChiTietTieuThu({ tieuDe, donVi, khoan }: { tieuDe: string; donVi: string; khoan: KhoanTieuThu }) {
   return (
@@ -53,7 +51,7 @@ export function InvoiceDetailPage() {
   const tieuDe = <PageHeader title="Chi tiết hóa đơn" backTo={veDanhSach} backLabel="Danh sách hóa đơn" />;
 
   if (!maHoaDon) {
-    return <section>{tieuDe}<div className={khungTrongPhang}><EmptyState title="Thiếu mã hóa đơn" /></div></section>;
+    return <section>{tieuDe}<EmptyState title="Thiếu mã hóa đơn" /></section>;
   }
   if (khoaDaGui !== khoaYeuCau || taiChiTiet.trangThai === 'idle' || taiChiTiet.trangThai === 'loading') {
     return <section>{tieuDe}<Loading label="Đang tải chi tiết hóa đơn..." /></section>;
@@ -62,7 +60,7 @@ export function InvoiceDetailPage() {
     return (
       <section>
         {tieuDe}
-        <Alert variant="danger" title="Không tải được chi tiết hóa đơn" className="rounded-none! border-x-0! border-b-0! bg-transparent! px-0!">
+        <Alert variant="danger" title="Không tải được chi tiết hóa đơn">
           <p>{taiChiTiet.loi ?? 'Vui lòng thử lại.'}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => datLanTai((lan) => lan + 1)}>Tải lại</Button>
         </Alert>
@@ -70,7 +68,7 @@ export function InvoiceDetailPage() {
     );
   }
   if (!hoaDon || hoaDon._id.toLowerCase() !== maHoaDon.toLowerCase()) {
-    return <section>{tieuDe}<div className={khungTrongPhang}><EmptyState title="Không có dữ liệu cho hóa đơn này" /></div></section>;
+    return <section>{tieuDe}<EmptyState title="Không có dữ liệu cho hóa đơn này" /></section>;
   }
 
   return (
@@ -83,7 +81,15 @@ export function InvoiceDetailPage() {
             <InvoiceStatusBadge status={hoaDon.status} isOverdue={hoaDon.isOverdue} />
           </div>
           <dl className="grid gap-4 text-sm sm:grid-cols-3">
-            <div className="min-w-0"><dt className="text-zinc-500 dark:text-zinc-400">Mã phòng</dt><dd className="mt-1 break-all font-mono text-xs">{hoaDon.roomId}</dd></div>
+            <div className="min-w-0">
+              <dt className="text-zinc-500 dark:text-zinc-400">Phòng</dt>
+              <dd className="mt-1 break-words font-medium">{hoaDon.room?.name || hoaDon.roomId}</dd>
+            </div>
+            <div>
+              <dt className="text-zinc-500 dark:text-zinc-400">Người thuê</dt>
+              <dd className="mt-1 font-medium">{hoaDon.tenant?.fullName || 'Chưa có thông tin người thuê'}</dd>
+              {hoaDon.tenant?.phone && <dd className="mt-1 text-zinc-600 dark:text-zinc-400">{hoaDon.tenant.phone}</dd>}
+            </div>
             <div><dt className="text-zinc-500 dark:text-zinc-400">Ngày phát hành</dt><dd className="mt-1 font-medium">{formatDateVN(hoaDon.issuedAt)}</dd></div>
             <div><dt className="text-zinc-500 dark:text-zinc-400">Hạn thanh toán</dt><dd className="mt-1 font-medium">{formatDateVN(hoaDon.dueDate)}</dd></div>
           </dl>

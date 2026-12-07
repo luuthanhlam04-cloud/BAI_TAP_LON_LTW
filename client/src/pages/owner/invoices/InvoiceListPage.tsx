@@ -11,6 +11,7 @@ import { useAppDispatch, useAppSelector } from '../../../store';
 import { taiDanhSachHoaDonChuNha } from '../../../store/slices/invoiceSlice';
 import type { Invoice, TrangThaiHoaDon } from '../../../types/billing';
 import { formatDateVN, formatVnd } from '../../../utils/format';
+import { InvoiceGenerationForm } from './InvoiceGenerationForm';
 import { InvoiceStatusBadge } from './InvoiceStatusBadge';
 
 const luaChonTrangThai = [
@@ -27,6 +28,7 @@ export function InvoiceListPage() {
   const { search: truyVan } = useLocation();
   const [khoaDaGui, datKhoaDaGui] = useState('');
   const [lanTai, datLanTai] = useState(0);
+  const [moPhatHanh, datMoPhatHanh] = useState(false);
 
   const thamSoTrangThai = thamSo.get('status');
   const trangThai = thamSoTrangThai === 'UNPAID' || thamSoTrangThai === 'PAID' ? thamSoTrangThai : undefined;
@@ -52,7 +54,8 @@ export function InvoiceListPage() {
   const coLoi = !dangTai && taiDanhSach.trangThai === 'failed';
   const cacCot: TableColumn<Invoice>[] = [
     { key: 'period', header: 'Kỳ hóa đơn', render: (hoaDon) => hoaDon.period },
-    { key: 'roomId', header: 'Mã phòng', render: (hoaDon) => <span className="font-mono text-xs">{hoaDon.roomId}</span> },
+    { key: 'roomId', header: 'Phòng', render: (hoaDon) => hoaDon.room?.name || hoaDon.roomId },
+    { key: 'tenant', header: 'Người thuê', render: (hoaDon) => hoaDon.tenant?.fullName || 'Chưa có thông tin người thuê' },
     { key: 'dueDate', header: 'Hạn thanh toán', render: (hoaDon) => formatDateVN(hoaDon.dueDate) },
     { key: 'totalAmount', header: 'Tổng tiền', className: 'whitespace-nowrap text-right tabular-nums', render: (hoaDon) => formatVnd(hoaDon.totalAmount) },
     { key: 'status', header: 'Trạng thái', className: 'whitespace-nowrap', render: (hoaDon) => <InvoiceStatusBadge status={hoaDon.status} isOverdue={hoaDon.isOverdue} /> },
@@ -61,7 +64,7 @@ export function InvoiceListPage() {
       render: (hoaDon) => (
         <Link
           to={{ pathname: ROUTES.OWNER_INVOICE_DETAIL.replace(':id', encodeURIComponent(hoaDon._id)), search: truyVan }}
-          aria-label={`Xem hóa đơn kỳ ${hoaDon.period} của phòng ${hoaDon.roomId}`}
+          aria-label={`Xem hóa đơn kỳ ${hoaDon.period} của phòng ${hoaDon.room?.name || hoaDon.roomId}`}
           className="font-medium text-teal-700 underline-offset-4 hover:underline focus-visible:underline dark:text-teal-400"
         >
           Xem chi tiết
@@ -72,7 +75,12 @@ export function InvoiceListPage() {
 
   return (
     <section>
-      <PageHeader title="Danh sách hóa đơn" />
+      <PageHeader title="Danh sách hóa đơn"
+        action={<Button onClick={() => datMoPhatHanh(true)}>Phát hành hóa đơn</Button>} />
+      {moPhatHanh && (
+        <InvoiceGenerationForm search={truyVan} onClose={() => datMoPhatHanh(false)}
+          onIssued={() => datLanTai((lan) => lan + 1)} />
+      )}
       <div className="mb-4 w-full max-w-xs space-y-1.5">
         <label htmlFor="loc-trang-thai-hoa-don" className="text-sm font-medium text-zinc-700 dark:text-zinc-200">Trạng thái thanh toán</label>
         <Select id="loc-trang-thai-hoa-don" value={trangThai ?? ''} options={luaChonTrangThai}
@@ -80,13 +88,13 @@ export function InvoiceListPage() {
       </div>
 
       {coLoi ? (
-        <Alert variant="danger" title="Không tải được danh sách hóa đơn" className="rounded-none! border-x-0! border-b-0! bg-transparent! px-0!">
+        <Alert variant="danger" title="Không tải được danh sách hóa đơn">
           <p>{taiDanhSach.loi ?? 'Vui lòng thử lại.'}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => datLanTai((lan) => lan + 1)}>Tải lại</Button>
         </Alert>
       ) : (
         <>
-          <div className="border-y border-stone-200 dark:border-zinc-800 [&>div]:rounded-none [&>div]:border-0 [&>div]:bg-transparent">
+          <div className="mb-4">
             <Table columns={cacCot} data={danhSach} rowKey={(hoaDon) => hoaDon._id} isLoading={dangTai}
               emptyTitle={trangThai ? 'Không có hóa đơn theo bộ lọc' : 'Chưa có hóa đơn để hiển thị'}
               emptyAction={trang > 1 ? <Button variant="outline" onClick={() => doiTrang(1)}>Về trang đầu</Button> : undefined} />
