@@ -20,12 +20,11 @@ function getMongoError(err: unknown): MongoLikeError | null {
   if (err && typeof err === 'object') {
     return err as MongoLikeError;
   }
-function escapeRegex(input: string): string {
-  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return null;
 }
 
-
-  return null;
+function escapeRegex(input: string): string {
+  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function isStandaloneTransactionError(err: unknown): boolean {
