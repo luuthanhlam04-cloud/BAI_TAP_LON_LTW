@@ -100,11 +100,14 @@ export function TenantInvoiceDetailPage() {
         <Card className="lg:col-span-2">
           <CardHeader
             title="Chi tiết các khoản phí"
-            subtitle="Số liệu theo snapshot tại thời điểm phát hành hóa đơn"
+            subtitle="Số liệu chi tiết tại thời điểm phát hành hóa đơn"
             action={
               <div className="flex items-center gap-2">
-                {overdue && <Badge variant="danger">Quá hạn</Badge>}
-                <StatusLabel status={selectedInvoice.status} />
+                {overdue ? (
+                  <Badge variant="danger">Quá hạn</Badge>
+                ) : (
+                  <StatusLabel status={selectedInvoice.status} />
+                )}
               </div>
             }
           />
@@ -167,7 +170,7 @@ export function TenantInvoiceDetailPage() {
                     <td colSpan={2} className="py-3 pr-4 text-base font-semibold">
                       Tổng cộng
                     </td>
-                    <td className="py-3 pl-4 text-right text-lg font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+                    <td className="py-3 pl-4 text-right text-lg font-bold tabular-nums text-teal-600 dark:text-teal-400">
                       {formatVnd(selectedInvoice.totalAmount)}
                     </td>
                   </tr>
@@ -183,11 +186,11 @@ export function TenantInvoiceDetailPage() {
             <CardBody className="space-y-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Ngày phát hành</span>
-                <span>{formatDateVN(selectedInvoice.issuedAt)}</span>
+                <span className="tabular-nums">{formatDateVN(selectedInvoice.issuedAt)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Hạn thanh toán</span>
-                <span className="font-medium">{formatDateVN(selectedInvoice.dueDate)}</span>
+                <span className="font-medium tabular-nums">{formatDateVN(selectedInvoice.dueDate)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Chủ nhà</span>
@@ -218,7 +221,7 @@ export function TenantInvoiceDetailPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500 dark:text-slate-400">Thời gian</span>
-                  <span>{formatDateTimeVN(selectedInvoice.payment.paidAt)}</span>
+                  <span className="tabular-nums">{formatDateTimeVN(selectedInvoice.payment.paidAt)}</span>
                 </div>
                 {selectedInvoice.payment.note && (
                   <div>

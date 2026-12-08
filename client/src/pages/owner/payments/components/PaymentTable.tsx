@@ -1,6 +1,5 @@
 import { Eye } from 'lucide-react';
 import { Table, type TableColumn } from '../../../../components/common/Table';
-import { Badge } from '../../../../components/ui/Badge';
 import { Button } from '../../../../components/ui/Button';
 import type { Payment, PaymentInvoiceRef } from '../../../../types/payment';
 import type { PropertyRef, TenantSummary } from '../../../../types/room';
@@ -21,7 +20,7 @@ export function PaymentTable({ items, onViewDetail }: PaymentTableProps) {
         const inv =
           typeof p.invoiceId === 'object' ? (p.invoiceId as PaymentInvoiceRef) : null;
         return (
-          <span className="font-semibold text-slate-900 dark:text-slate-100">
+          <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
             {inv?.period ?? '—'}
           </span>
         );
@@ -60,9 +59,9 @@ export function PaymentTable({ items, onViewDetail }: PaymentTableProps) {
       key: 'method',
       header: 'Phương thức',
       render: (p) => (
-        <Badge variant="info">
+        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
           {PAYMENT_METHOD_LABELS[p.method] ?? p.method}
-        </Badge>
+        </span>
       ),
     },
     {
@@ -78,7 +77,7 @@ export function PaymentTable({ items, onViewDetail }: PaymentTableProps) {
     {
       key: 'paidAt',
       header: 'Thời gian thu',
-      render: (p) => <span className="text-sm">{formatDateTimeVN(p.paidAt)}</span>,
+      render: (p) => <span className="text-sm tabular-nums">{formatDateTimeVN(p.paidAt)}</span>,
     },
     {
       key: 'actions',

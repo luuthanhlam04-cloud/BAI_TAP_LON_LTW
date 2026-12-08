@@ -68,7 +68,7 @@ export function TenantInvoiceListPage() {
       key: 'period',
       header: 'Kỳ hóa đơn',
       render: (inv) => (
-        <span className="font-semibold text-slate-900 dark:text-slate-100">
+        <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
           {inv.period}
         </span>
       ),
@@ -104,7 +104,7 @@ export function TenantInvoiceListPage() {
     {
       key: 'dueDate',
       header: 'Hạn thanh toán',
-      render: (inv) => <span>{formatDateVN(inv.dueDate)}</span>,
+      render: (inv) => <span className="tabular-nums">{formatDateVN(inv.dueDate)}</span>,
     },
     {
       key: 'totalAmount',
@@ -123,11 +123,12 @@ export function TenantInvoiceListPage() {
         const overdue = computeIsOverdue(inv.status, inv.dueDate, inv.isOverdue);
         return (
           <div className="flex flex-wrap items-center gap-1.5">
-            <StatusLabel status={inv.status} />
-            {overdue && (
+            {overdue ? (
               <Badge variant="danger" dot>
                 Quá hạn
               </Badge>
+            ) : (
+              <StatusLabel status={inv.status} />
             )}
           </div>
         );

@@ -68,7 +68,7 @@ export function TenantContractPage() {
       key: 'dates',
       header: 'Thời hạn',
       render: (c) => (
-        <div className="text-xs sm:text-sm">
+        <div className="text-xs sm:text-sm tabular-nums">
           <p>Bắt đầu: {formatDateVN(c.startDate)}</p>
           <p className="text-slate-500 dark:text-slate-400">
             {c.actualEndDate
@@ -82,7 +82,7 @@ export function TenantContractPage() {
     },
     {
       key: 'prices',
-      header: 'Giá thuê & Đơn giá snapshot',
+      header: 'Giá thuê & Đơn giá',
       render: (c) => (
         <div className="text-xs sm:text-sm tabular-nums">
           <p className="font-semibold text-slate-900 dark:text-slate-100">

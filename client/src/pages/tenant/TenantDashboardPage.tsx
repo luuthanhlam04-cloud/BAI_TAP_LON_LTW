@@ -134,7 +134,7 @@ export function TenantDashboardPage() {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Ngày bắt đầu</span>
-                      <span>{formatDateVN(activeContract.startDate)}</span>
+                      <span className="tabular-nums">{formatDateVN(activeContract.startDate)}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Chủ nhà</span>
@@ -197,11 +197,11 @@ export function TenantDashboardPage() {
                           <div>
                             <Link
                               to={`/tenant/invoices/${inv.id}`}
-                              className="font-medium text-slate-900 hover:text-indigo-600 dark:text-slate-100 dark:hover:text-indigo-400"
+                              className="font-medium text-slate-900 hover:text-teal-600 dark:text-slate-100 dark:hover:text-teal-400 tabular-nums"
                             >
                               Kỳ {inv.period}
                             </Link>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                               Hạn đóng: {formatDateVN(inv.dueDate)}
                             </p>
                           </div>
@@ -209,8 +209,11 @@ export function TenantDashboardPage() {
                             <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                               {formatVnd(inv.totalAmount)}
                             </span>
-                            {overdue && <Badge variant="danger">Quá hạn</Badge>}
-                            <StatusLabel status={inv.status} />
+                            {overdue ? (
+                              <Badge variant="danger">Quá hạn</Badge>
+                            ) : (
+                              <StatusLabel status={inv.status} />
+                            )}
                           </div>
                         </div>
                       );
