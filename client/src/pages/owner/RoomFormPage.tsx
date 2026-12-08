@@ -14,6 +14,7 @@ export default function RoomFormPage() {
 
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [initialLoading, setInitialLoading] = useState(isEdit);
   const [error, setError] = useState("");
 
@@ -26,6 +27,7 @@ export default function RoomFormPage() {
     waterUnitPrice: "",
     serviceFee: "",
     description: "",
+    images: [] as string[],
   });
 
   // Lấy danh sách nhà trọ và thông tin phòng khi chỉnh sửa
@@ -37,9 +39,13 @@ export default function RoomFormPage() {
 
         if (id) {
           const room = await roomService.getById(id);
+          const propertyId =
+            typeof room.propertyId === "object"
+              ? room.propertyId.id || room.propertyId._id || ""
+              : room.propertyId;
 
           setForm({
-            propertyId: room.propertyId,
+            propertyId,
             name: room.name,
             area: String(room.area),
             rentPrice: String(room.rentPrice),
@@ -47,6 +53,7 @@ export default function RoomFormPage() {
             waterUnitPrice: String(room.waterUnitPrice),
             serviceFee: String(room.serviceFee),
             description: room.description || "",
+            images: room.images || [],
           });
         } else if (propertyData.length > 0) {
           const firstProperty = propertyData[0];
@@ -119,7 +126,7 @@ export default function RoomFormPage() {
       waterUnitPrice: Number(form.waterUnitPrice),
       serviceFee: Number(form.serviceFee),
       description: form.description.trim(),
-      images: [] as string[],
+      images: form.images,
     };
 
     try {
@@ -136,6 +143,24 @@ export default function RoomFormPage() {
       setError("Không thể lưu thông tin phòng. Vui lòng kiểm tra lại.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleImageUpload = async (file: File | undefined) => {
+    if (!file) return;
+    if (form.images.length >= 5) {
+      setError("Tối đa 5 hình ảnh.");
+      return;
+    }
+    try {
+      setUploadingImage(true);
+      setError("");
+      const uploaded = await roomService.uploadImage(file);
+      setForm((current) => ({ ...current, images: [...current.images, uploaded.url] }));
+    } catch {
+      setError("Không thể tải hình ảnh lên. Kiểm tra cấu hình Cloudinary.");
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -320,6 +345,45 @@ export default function RoomFormPage() {
               placeholder="Nhập mô tả phòng..."
               className="w-full rounded-lg border p-3"
             />
+          </div>
+
+          <div>
+            <label className="mb-2 block font-medium">
+              Hình ảnh phòng (tối đa 5)
+            </label>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploadingImage || form.images.length >= 5}
+              onChange={(event) => void handleImageUpload(event.target.files?.[0])}
+              className="block w-full rounded-lg border p-2"
+            />
+            {uploadingImage && (
+              <p className="mt-2 text-sm text-gray-500">Đang tải hình ảnh...</p>
+            )}
+            {form.images.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-3">
+                {form.images.map((url) => (
+                  <div key={url} className="w-32">
+                    <img
+                      src={url}
+                      alt="Hình phòng"
+                      className="h-20 w-32 rounded-lg object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setForm((current) => ({
+                        ...current,
+                        images: current.images.filter((image) => image !== url),
+                      }))}
+                      className="mt-1 text-sm text-red-600 hover:underline"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap justify-end gap-3 border-t pt-5">

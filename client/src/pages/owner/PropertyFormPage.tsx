@@ -16,6 +16,7 @@ function PropertyFormPage() {
   });
 
   const [loading, setLoading] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -48,10 +49,7 @@ function PropertyFormPage() {
       if (id) {
         await propertyService.update(id, form);
       } else {
-        await propertyService.create({
-          ...form,
-          images: [],
-        });
+        await propertyService.create(form);
       }
 
       navigate("/owner/properties");
@@ -59,6 +57,24 @@ function PropertyFormPage() {
       setError("Không thể lưu nhà trọ. Vui lòng thử lại.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleImageUpload = async (file: File | undefined) => {
+    if (!file) return;
+    if (form.images.length >= 5) {
+      setError("Tối đa 5 hình ảnh.");
+      return;
+    }
+    try {
+      setUploadingImage(true);
+      setError("");
+      const uploaded = await propertyService.uploadImage(file);
+      setForm((current) => ({ ...current, images: [...current.images, uploaded.url] }));
+    } catch {
+      setError("Không thể tải hình ảnh lên. Kiểm tra cấu hình Cloudinary.");
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -98,6 +114,41 @@ function PropertyFormPage() {
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             placeholder="Mô tả nhà trọ"
           />
+        </div>
+
+        <div>
+          <label>Hình ảnh (tối đa 5)</label>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={uploadingImage || form.images.length >= 5}
+            style={{ display: "block", margin: "8px 0" }}
+            onChange={(event) => void handleImageUpload(event.target.files?.[0])}
+          />
+          {uploadingImage && <p>Đang tải hình ảnh...</p>}
+          {form.images.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
+              {form.images.map((url) => (
+                <div key={url} style={{ width: 120 }}>
+                  <img
+                    src={url}
+                    alt="Hình nhà trọ"
+                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 6 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm((current) => ({
+                      ...current,
+                      images: current.images.filter((image) => image !== url),
+                    }))}
+                    style={{ marginTop: 4 }}
+                  >
+                    Xóa
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <button type="submit" disabled={loading}>

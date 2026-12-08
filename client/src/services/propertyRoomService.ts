@@ -1,22 +1,6 @@
 
-import axios from "axios";
-
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "/api/v1",
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-
-  return config;
-});
+import { apiClient } from "./apiClient";
+import type { PaginationMeta } from "../types/api";
 
 export interface Property {
   _id?: string;
@@ -28,10 +12,17 @@ export interface Property {
   isActive: boolean;
 }
 
+export interface PropertyRef {
+  _id?: string;
+  id?: string;
+  name: string;
+  address: string;
+}
+
 export interface Room {
   _id?: string;
   id?: string;
-  propertyId: string;
+  propertyId: string | PropertyRef;
   name: string;
   area: number;
   rentPrice: number;
@@ -47,26 +38,53 @@ interface ApiResponse<T> {
   success: boolean;
   message?: string;
   data: T;
+  meta?: PaginationMeta;
+}
+
+export interface UploadedImage {
+  url: string;
+  publicId: string;
 }
 
 export const propertyService = {
-  async getAll() {
-    const res = await api.get<ApiResponse<Property[]>>("/properties");
+  async getAll(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    isActive?: boolean;
+  }) {
+    const res = await apiClient.get<ApiResponse<Property[]>>("/properties", { params });
     return res.data.data;
   },
 
+  async getPage(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    isActive?: boolean;
+  }) {
+    const res = await apiClient.get<ApiResponse<Property[]>>("/properties", { params });
+    return {
+      items: res.data.data,
+      meta: res.data.meta,
+    };
+  },
+
   async getById(id: string) {
-    const res = await api.get<ApiResponse<Property>>(`/properties/${id}`);
+    const res = await apiClient.get<ApiResponse<Property>>(`/properties/${id}`);
     return res.data.data;
   },
 
   async create(data: Omit<Property, "id" | "_id" | "isActive">) {
-    const res = await api.post<ApiResponse<Property>>("/properties", data);
+    const res = await apiClient.post<ApiResponse<Property>>("/properties", data);
     return res.data.data;
   },
 
-  async update(id: string, data: Partial<Property>) {
-    const res = await api.put<ApiResponse<Property>>(
+  async update(
+    id: string,
+    data: Partial<Pick<Property, "name" | "address" | "description" | "images">>
+  ) {
+    const res = await apiClient.put<ApiResponse<Property>>(
       `/properties/${id}`,
       data
     );
@@ -74,7 +92,18 @@ export const propertyService = {
   },
 
   async remove(id: string) {
-    await api.delete(`/properties/${id}`);
+    await apiClient.delete(`/properties/${id}`);
+  },
+
+  async uploadImage(file: File) {
+    const formData = new FormData();
+    formData.append("image", file);
+    const res = await apiClient.post<ApiResponse<UploadedImage>>(
+      "/properties/images/upload",
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    );
+    return res.data.data;
   },
 };
 
@@ -82,33 +111,122 @@ export const roomService = {
   async getAll(params?: {
     propertyId?: string;
     status?: "AVAILABLE" | "OCCUPIED";
+    page?: number;
+    limit?: number;
   }) {
-    const res = await api.get<ApiResponse<Room[]>>("/rooms", { params });
+    const res = await apiClient.get<ApiResponse<Room[]>>("/rooms", { params });
     return res.data.data;
+  },
+
+  async getPage(params?: {
+    propertyId?: string;
+    status?: "AVAILABLE" | "OCCUPIED";
+    page?: number;
+    limit?: number;
+  }) {
+    const res = await apiClient.get<ApiResponse<Room[]>>("/rooms", { params });
+    return {
+      items: res.data.data,
+      meta: res.data.meta,
+    };
   },
 
   async getById(id: string) {
-    const res = await api.get<ApiResponse<Room>>(`/rooms/${id}`);
+    const res = await apiClient.get<ApiResponse<Room>>(`/rooms/${id}`);
     return res.data.data;
   },
 
-  async create(data: Omit<Room, "id" | "_id" | "status">) {
-    const res = await api.post<ApiResponse<Room>>("/rooms", data);
+  async create(
+    data: Omit<Room, "id" | "_id" | "propertyId" | "status"> & {
+      propertyId: string;
+    }
+  ) {
+    const res = await apiClient.post<ApiResponse<Room>>("/rooms", data);
     return res.data.data;
   },
 
-  async update(id: string, data: Partial<Room>) {
-    const { status, ...allowedData } = data;
-
-    const res = await api.put<ApiResponse<Room>>(
+  async update(
+    id: string,
+    data: Partial<Omit<Room, "id" | "_id" | "propertyId" | "status">> & {
+      propertyId?: string;
+    }
+  ) {
+    const res = await apiClient.put<ApiResponse<Room>>(
       `/rooms/${id}`,
-      allowedData
+      data
     );
 
     return res.data.data;
   },
 
   async remove(id: string) {
-    await api.delete(`/rooms/${id}`);
+    await apiClient.delete(`/rooms/${id}`);
+  },
+
+  async uploadImage(file: File) {
+    const formData = new FormData();
+    formData.append("image", file);
+    const res = await apiClient.post<ApiResponse<UploadedImage>>(
+      "/rooms/images/upload",
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    );
+    return res.data.data;
+  },
+};
+
+export interface PublicRoom
+  extends Omit<
+    Room,
+    | "propertyId"
+    | "status"
+    | "images"
+    | "electricityUnitPrice"
+    | "waterUnitPrice"
+  > {
+  propertyId: PropertyRef;
+  status: "AVAILABLE";
+  images: string[];
+}
+
+export const publicRoomService = {
+  async getAll(params?: {
+    minPrice?: number;
+    maxPrice?: number;
+    minArea?: number;
+    propertyId?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const res = await apiClient.get<ApiResponse<PublicRoom[]>>(
+      "/public/rooms",
+      { params }
+    );
+    return res.data.data;
+  },
+
+  async getPage(params?: {
+    minPrice?: number;
+    maxPrice?: number;
+    minArea?: number;
+    propertyId?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const res = await apiClient.get<ApiResponse<PublicRoom[]>>(
+      "/public/rooms",
+      { params }
+    );
+    return {
+      items: res.data.data,
+      meta: res.data.meta,
+    };
+  },
+
+  async getById(id: string) {
+    const res = await apiClient.get<ApiResponse<PublicRoom>>(
+      `/public/rooms/${id}`
+    );
+    return res.data.data;
   },
 };

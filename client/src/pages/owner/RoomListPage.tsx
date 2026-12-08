@@ -7,6 +7,8 @@ import {
   type Room,
   type Property,
 } from "../../services/propertyRoomService";
+import { Pagination } from "../../components/common/Pagination";
+import type { PaginationMeta } from "../../types/api";
 
 export default function RoomListPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -15,23 +17,33 @@ export default function RoomListPage() {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<PaginationMeta>({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 0,
+  });
 
   const loadData = async () => {
     try {
       setLoading(true);
       setError("");
 
-      const [roomData, propertyData] = await Promise.all([
-        roomService.getAll({
+      const [roomResult, propertyData] = await Promise.all([
+        roomService.getPage({
           propertyId: propertyId || undefined,
           status: status
             ? (status as "AVAILABLE" | "OCCUPIED")
             : undefined,
+          page,
+          limit: 10,
         }),
         propertyService.getAll(),
       ]);
 
-      setRooms(roomData);
+      setRooms(roomResult.items);
+      if (roomResult.meta) setMeta(roomResult.meta);
       setProperties(propertyData);
     } catch {
       setError("Không thể tải danh sách phòng.");
@@ -53,7 +65,7 @@ export default function RoomListPage() {
 
   useEffect(() => {
     loadData();
-  }, [propertyId, status]);
+  }, [propertyId, status, page]);
 
   if (loading) return <p className="p-6">Đang tải dữ liệu...</p>;
   if (error) return <p className="p-6 text-red-600">{error}</p>;
@@ -82,7 +94,10 @@ export default function RoomListPage() {
         <div className="mb-5 flex flex-wrap gap-3">
           <select
             value={propertyId}
-            onChange={(e) => setPropertyId(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setPropertyId(e.target.value);
+            }}
             className="rounded-lg border bg-white p-2"
           >
             <option value="">Tất cả nhà trọ</option>
@@ -98,7 +113,10 @@ export default function RoomListPage() {
 
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setStatus(e.target.value);
+            }}
             className="rounded-lg border bg-white p-2"
           >
             <option value="">Tất cả trạng thái</option>
@@ -167,6 +185,9 @@ export default function RoomListPage() {
                 })}
               </tbody>
             </table>
+            <div className="px-4">
+              <Pagination meta={meta} onPageChange={setPage} />
+            </div>
           </div>
         )}
       </div>

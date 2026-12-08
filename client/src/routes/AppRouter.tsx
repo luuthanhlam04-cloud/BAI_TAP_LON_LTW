@@ -62,6 +62,24 @@ const InvoiceListPage = lazy(() =>
 const InvoiceDetailPage = lazy(() =>
   import('../pages/owner/invoices/InvoiceDetailPage').then((m) => ({ default: m.InvoiceDetailPage }))
 );
+const PropertyListPage = lazy(() =>
+  import('../pages/owner/PropertyListPage').then((m) => ({ default: m.default }))
+);
+const PropertyFormPage = lazy(() =>
+  import('../pages/owner/PropertyFormPage').then((m) => ({ default: m.default }))
+);
+const RoomListPage = lazy(() =>
+  import('../pages/owner/RoomListPage').then((m) => ({ default: m.default }))
+);
+const RoomFormPage = lazy(() =>
+  import('../pages/owner/RoomFormPage').then((m) => ({ default: m.default }))
+);
+const PublicRoomListPage = lazy(() =>
+  import('../pages/public/PublicRoomListPage').then((m) => ({ default: m.default }))
+);
+const PublicRoomDetailPage = lazy(() =>
+  import('../pages/public/PublicRoomDetailPage').then((m) => ({ default: m.default }))
+);
 
 /**
  * Hệ thống định tuyến toàn dự án theo Project Handbook V1.1.1 §18:
@@ -89,25 +107,11 @@ export function AppRouter() {
             <Route path={ROUTES.HOME} element={<HomePage />} />
             <Route
               path={ROUTES.PUBLIC_ROOMS}
-              element={
-                <ModulePlaceholderPage
-                  title="Danh sách phòng trống"
-                  moduleOwner="Thành viên 3 — Property & Room Management"
-                  handbookSection="§15.3 & §18.1"
-                  description="Khách tìm kiếm và lọc phòng trống theo giá, diện tích."
-                />
-              }
+              element={<PublicRoomListPage />}
             />
             <Route
               path={ROUTES.PUBLIC_ROOM_DETAIL}
-              element={
-                <ModulePlaceholderPage
-                  title="Chi tiết phòng công khai"
-                  moduleOwner="Thành viên 3 — Property & Room Management"
-                  handbookSection="§15.3 & §15.10"
-                  description="Xem chi tiết phòng trống và gửi yêu cầu liên hệ."
-                />
-              }
+              element={<PublicRoomDetailPage />}
             />
             <Route path={ROUTES.LOGIN} element={<LoginPage />} />
             <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
@@ -147,69 +151,27 @@ export function AppRouter() {
               {/* Property & Room (Thành viên 3) */}
               <Route
                 path={ROUTES.OWNER_PROPERTIES}
-                element={
-                  <ModulePlaceholderPage
-                    title="Quản lý nhà trọ"
-                    moduleOwner="Thành viên 3 — Property & Room Management"
-                    handbookSection="§15.2"
-                    description="Danh sách các cơ sở nhà trọ thuộc quyền quản lý của Chủ nhà."
-                  />
-                }
+                element={<PropertyListPage />}
               />
               <Route
                 path={ROUTES.OWNER_PROPERTIES_NEW}
-                element={
-                  <ModulePlaceholderPage
-                    title="Tạo nhà trọ mới"
-                    moduleOwner="Thành viên 3 — Property & Room Management"
-                    handbookSection="§15.2"
-                    description="Thêm cơ sở nhà trọ mới."
-                  />
-                }
+                element={<PropertyFormPage />}
               />
               <Route
                 path={ROUTES.OWNER_PROPERTY_DETAIL}
-                element={
-                  <ModulePlaceholderPage
-                    title="Chi tiết nhà trọ"
-                    moduleOwner="Thành viên 3 — Property & Room Management"
-                    handbookSection="§15.2"
-                    description="Thông tin chi tiết và danh sách phòng của cơ sở."
-                  />
-                }
+                element={<PropertyFormPage />}
               />
               <Route
                 path={ROUTES.OWNER_ROOMS}
-                element={
-                  <ModulePlaceholderPage
-                    title="Quản lý phòng trọ"
-                    moduleOwner="Thành viên 3 — Property & Room Management"
-                    handbookSection="§15.3"
-                    description="Danh sách phòng, giá thuê, tiện ích và trạng thái."
-                  />
-                }
+                element={<RoomListPage />}
               />
               <Route
                 path={ROUTES.OWNER_ROOMS_NEW}
-                element={
-                  <ModulePlaceholderPage
-                    title="Tạo phòng trọ mới"
-                    moduleOwner="Thành viên 3 — Property & Room Management"
-                    handbookSection="§15.3 & §22"
-                    description="Thêm phòng mới với trạng thái mặc định AVAILABLE."
-                  />
-                }
+                element={<RoomFormPage />}
               />
               <Route
                 path={ROUTES.OWNER_ROOM_DETAIL}
-                element={
-                  <ModulePlaceholderPage
-                    title="Chi tiết phòng trọ"
-                    moduleOwner="Thành viên 3 — Property & Room Management"
-                    handbookSection="§15.3"
-                    description="Cập nhật thông tin và hình ảnh phòng trọ."
-                  />
-                }
+                element={<RoomFormPage />}
               />
 
               {/* Contract Management — Tech Lead (Lâm) FULL IMPLEMENTATION */}

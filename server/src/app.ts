@@ -10,6 +10,8 @@ import {
 } from './modules/contracts/contract.route';
 import { boDinhTuyenHoaDonChuNha } from './modules/invoices/invoice.route';
 import { boDinhTuyenChiSo } from './modules/meter-readings/meter.route';
+import { ownerPropertyRouter } from './modules/properties/property.route';
+import { ownerRoomRouter, publicRoomRouter } from './modules/rooms/room.route';
 
 const app = express();
 
@@ -48,6 +50,9 @@ app.use('/api/v1/tenant/contracts', tenantContractRouter);
 // Gắn API ghi chỉ số và hóa đơn trước middleware xử lý đường dẫn không tồn tại.
 app.use('/api/v1/meter-readings', boDinhTuyenChiSo);
 app.use('/api/v1/invoices', boDinhTuyenHoaDonChuNha);
+app.use('/api/v1/properties', ownerPropertyRouter);
+app.use('/api/v1/rooms', ownerRoomRouter);
+app.use('/api/v1/public/rooms', publicRoomRouter);
 
 // 404 & Centralized Error Handler
 app.use(notFoundHandler);

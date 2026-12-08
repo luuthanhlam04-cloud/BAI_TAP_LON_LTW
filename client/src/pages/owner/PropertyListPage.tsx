@@ -5,18 +5,35 @@ import {
   propertyService,
   type Property,
 } from "../../services/propertyRoomService";
+import { Pagination } from "../../components/common/Pagination";
+import type { PaginationMeta } from "../../types/api";
 
 export default function PropertyListPage() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [isActive, setIsActive] = useState("");
+  const [meta, setMeta] = useState<PaginationMeta>({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 0,
+  });
 
   const loadProperties = async () => {
     try {
       setLoading(true);
       setError("");
-      const data = await propertyService.getAll();
-      setProperties(data);
+      const result = await propertyService.getPage({
+        page,
+        limit: 10,
+        search: search || undefined,
+        isActive: isActive === "" ? undefined : isActive === "true",
+      });
+      setProperties(result.items);
+      if (result.meta) setMeta(result.meta);
     } catch {
       setError("Không thể tải danh sách nhà trọ. Vui lòng thử lại.");
     } finally {
@@ -37,7 +54,7 @@ export default function PropertyListPage() {
 
   useEffect(() => {
     loadProperties();
-  }, []);
+  }, [page, search, isActive]);
 
   if (loading) return <p className="p-6">Đang tải dữ liệu...</p>;
   if (error) return <div className="p-6 text-red-600">{error}</div>;
@@ -61,6 +78,30 @@ export default function PropertyListPage() {
           >
             + Thêm nhà trọ
           </Link>
+        </div>
+
+        <div className="mb-5 flex flex-wrap gap-3">
+          <input
+            value={search}
+            onChange={(event) => {
+              setPage(1);
+              setSearch(event.target.value);
+            }}
+            placeholder="Tìm theo tên hoặc địa chỉ"
+            className="min-w-64 rounded-lg border bg-white p-2"
+          />
+          <select
+            value={isActive}
+            onChange={(event) => {
+              setPage(1);
+              setIsActive(event.target.value);
+            }}
+            className="rounded-lg border bg-white p-2"
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="true">Đang hoạt động</option>
+            <option value="false">Đã ngừng</option>
+          </select>
         </div>
 
         {properties.length === 0 ? (
@@ -115,6 +156,9 @@ export default function PropertyListPage() {
                 })}
               </tbody>
             </table>
+            <div className="px-4">
+              <Pagination meta={meta} onPageChange={setPage} />
+            </div>
           </div>
         )}
       </div>
