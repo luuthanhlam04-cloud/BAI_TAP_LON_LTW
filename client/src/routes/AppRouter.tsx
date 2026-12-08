@@ -53,7 +53,6 @@ const ContractDetailPage = lazy(() =>
   }))
 );
 
-<<<<<<< HEAD
 const MeterReadingPage = lazy(() =>
   import('../pages/owner/meter-readings/MeterReadingPage').then((m) => ({ default: m.MeterReadingPage }))
 );
@@ -64,7 +63,6 @@ const InvoiceDetailPage = lazy(() =>
   import('../pages/owner/invoices/InvoiceDetailPage').then((m) => ({ default: m.InvoiceDetailPage }))
 );
 
-=======
 // Tenant Portal & Payment — Thành viên 5
 const PaymentListPage = lazy(() =>
   import('../pages/owner/payments/PaymentListPage').then((m) => ({
@@ -91,9 +89,6 @@ const TenantInvoiceDetailPage = lazy(() =>
     default: m.TenantInvoiceDetailPage,
   }))
 );
-
-
->>>>>>> f4efdc5 (feat: wire tenant portal & payment routes, reducers and align invoice model)
 /**
  * Hệ thống định tuyến toàn dự án theo Project Handbook V1.1.1 §18:
  * - Nested routes với PublicLayout, OwnerLayout, TenantLayout + <Outlet />
