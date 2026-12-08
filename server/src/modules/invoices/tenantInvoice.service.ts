@@ -2,7 +2,11 @@ import mongoose from 'mongoose';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import { ERROR_CODES } from '../../utils/errorCodes';
+import { ContractModel } from '../contracts/contract.model';
 import { PaymentModel } from '../payments/payment.model';
+import { PropertyModel } from '../properties/property.model';
+import { RoomModel } from '../rooms/room.model';
+import { UserModel } from '../users/user.model';
 import { IInvoice, InvoiceModel, InvoiceStatus } from './invoice.model';
 import { ListTenantInvoicesQuery } from './tenantInvoice.validation';
 

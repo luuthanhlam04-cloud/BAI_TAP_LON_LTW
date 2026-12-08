@@ -2,6 +2,9 @@ import mongoose from 'mongoose';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import { ERROR_CODES } from '../../utils/errorCodes';
+import { PropertyModel } from '../properties/property.model';
+import { RoomModel } from '../rooms/room.model';
+import { UserModel } from '../users/user.model';
 import { InvoiceModel } from '../invoices/invoice.model';
 import { IPayment, PaymentModel } from './payment.model';
 import { CreatePaymentInput, ListPaymentsQuery } from './payment.type';
@@ -17,6 +20,11 @@ function getMongoError(err: unknown): MongoLikeError | null {
   if (err && typeof err === 'object') {
     return err as MongoLikeError;
   }
+function escapeRegex(input: string): string {
+  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+
   return null;
 }
 
@@ -219,6 +227,87 @@ export async function listOwnerPayments(ownerId: string, query: ListPaymentsQuer
       filter.invoiceId = { $in: invoiceIds };
     }
   }
+  if (query.search && query.search.trim().length > 0) {
+    const regex = new RegExp(escapeRegex(query.search.trim()), 'i');
+    const ownerObjectId = new mongoose.Types.ObjectId(ownerId);
+
+    const [ownerProperties, ownerTenantIds] = await Promise.all([
+      PropertyModel.find({ ownerId: ownerObjectId }).select('_id').lean(),
+      InvoiceModel.distinct('tenantId', { ownerId: ownerObjectId }),
+    ]);
+
+    const ownerPropertyIds = ownerProperties.map((p) => p._id);
+
+    const [matchingRooms, matchingTenants, matchingInvoices] = await Promise.all([
+      ownerPropertyIds.length > 0
+        ? RoomModel.find({
+            propertyId: { $in: ownerPropertyIds },
+            name: regex,
+          })
+            .select('_id')
+            .lean()
+        : Promise.resolve([]),
+      ownerTenantIds.length > 0
+        ? UserModel.find({
+            _id: { $in: ownerTenantIds },
+            role: 'TENANT',
+            $or: [{ fullName: regex }, { email: regex }, { phone: regex }],
+          })
+            .select('_id')
+            .lean()
+        : Promise.resolve([]),
+      InvoiceModel.find({
+        ownerId: ownerObjectId,
+        $or: [{ period: regex }],
+      })
+        .select('_id')
+        .lean(),
+    ]);
+
+    const matchingRoomIds = matchingRooms.map((r) => r._id);
+    const matchingTenantIds = matchingTenants.map((t) => t._id);
+    const matchingInvoiceIdsFromRooms =
+      matchingRoomIds.length > 0
+        ? (
+            await InvoiceModel.find({ roomId: { $in: matchingRoomIds } })
+              .select('_id')
+              .lean()
+          ).map((inv) => inv._id)
+        : [];
+
+    const matchingInvoiceIdsFromTenants =
+      matchingTenantIds.length > 0
+        ? (
+            await InvoiceModel.find({ tenantId: { $in: matchingTenantIds } })
+              .select('_id')
+              .lean()
+          ).map((inv) => inv._id)
+        : [];
+
+    const allMatchingInvoiceIds = Array.from(
+      new Set([
+        ...matchingInvoices.map((inv) => inv._id),
+        ...matchingInvoiceIdsFromRooms,
+        ...matchingInvoiceIdsFromTenants,
+      ])
+    );
+
+    const searchOr: Record<string, unknown>[] = [
+      { note: regex },
+    ];
+
+    if (allMatchingInvoiceIds.length > 0) {
+      searchOr.push({ invoiceId: { $in: allMatchingInvoiceIds } });
+    }
+
+    if (mongoose.isValidObjectId(query.search.trim())) {
+      searchOr.push({ _id: new mongoose.Types.ObjectId(query.search.trim()) });
+    }
+
+    filter.$or = searchOr;
+  }
+
+
 
   const skip = (query.page - 1) * query.limit;
 
