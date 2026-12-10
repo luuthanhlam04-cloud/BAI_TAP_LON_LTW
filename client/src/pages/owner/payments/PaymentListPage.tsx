@@ -17,6 +17,7 @@ import { useAppDispatch, useAppSelector } from '../../../store';
 import { fetchPayments } from '../../../store/slices/paymentSlice';
 import type { Payment, PaymentMethod } from '../../../types/payment';
 import { formatVnd } from '../../../utils/format';
+import { isValidPeriod } from '../../../utils/invoice';
 import { PaymentDetailModal } from './components/PaymentDetailModal';
 import { PaymentTable } from './components/PaymentTable';
 
@@ -28,6 +29,7 @@ export function PaymentListPage() {
 
   const [methodFilter, setMethodFilter] = useState<'' | PaymentMethod>('');
   const [periodInput, setPeriodInput] = useState('');
+  const [appliedPeriod, setAppliedPeriod] = useState('');
   const debouncedPeriod = useDebounce(periodInput, 400);
 
   const { page, limit, goToPage, resetPage } = usePagination({
@@ -36,9 +38,20 @@ export function PaymentListPage() {
   });
   const detailModal = useModal<Payment>();
 
-  const validPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(debouncedPeriod.trim())
-    ? debouncedPeriod.trim()
-    : undefined;
+  const trimmedDebouncedPeriod = debouncedPeriod.trim();
+  const periodError =
+    trimmedDebouncedPeriod !== '' && !isValidPeriod(trimmedDebouncedPeriod)
+      ? 'Kỳ hóa đơn phải theo định dạng YYYY-MM (tháng 01–12).'
+      : null;
+
+  useEffect(() => {
+    if (trimmedDebouncedPeriod === '' || isValidPeriod(trimmedDebouncedPeriod)) {
+      if (trimmedDebouncedPeriod !== appliedPeriod) {
+        setAppliedPeriod(trimmedDebouncedPeriod);
+        resetPage();
+      }
+    }
+  }, [trimmedDebouncedPeriod, appliedPeriod, resetPage]);
 
   useEffect(() => {
     void dispatch(
@@ -46,10 +59,10 @@ export function PaymentListPage() {
         page,
         limit,
         ...(methodFilter ? { method: methodFilter } : {}),
-        ...(validPeriod ? { period: validPeriod } : {}),
+        ...(appliedPeriod ? { period: appliedPeriod } : {}),
       })
     );
-  }, [dispatch, page, limit, methodFilter, validPeriod]);
+  }, [dispatch, page, limit, methodFilter, appliedPeriod]);
 
   const handleMethodChange = (value: '' | PaymentMethod) => {
     setMethodFilter(value);
@@ -62,7 +75,7 @@ export function PaymentListPage() {
         page,
         limit,
         ...(methodFilter ? { method: methodFilter } : {}),
-        ...(validPeriod ? { period: validPeriod } : {}),
+        ...(appliedPeriod ? { period: appliedPeriod } : {}),
       })
     );
   };
@@ -107,16 +120,19 @@ export function PaymentListPage() {
           title="Danh sách thanh toán"
           subtitle={`Tổng cộng ${meta.total} giao dịch`}
           action={
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="w-40">
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="w-48">
                 <Input
                   placeholder="Kỳ (YYYY-MM)"
                   value={periodInput}
-                  onChange={(e) => {
-                    setPeriodInput(e.target.value);
-                    resetPage();
-                  }}
+                  hasError={Boolean(periodError)}
+                  onChange={(e) => setPeriodInput(e.target.value)}
                 />
+                {periodError && (
+                  <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                    {periodError}
+                  </p>
+                )}
               </div>
               <div className="w-48">
                 <Select

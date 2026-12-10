@@ -27,7 +27,7 @@ import { computeIsOverdue, PAYMENT_METHOD_LABELS } from '../../utils/invoice';
 export function TenantInvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const dispatch = useAppDispatch();
-  const { selectedInvoice, invoiceDetailStatus, error } = useAppSelector(
+  const { selectedInvoice, invoiceDetailStatus, invoiceDetailError } = useAppSelector(
     (state) => state.tenantPortal
   );
 
@@ -40,11 +40,11 @@ export function TenantInvoiceDetailPage() {
     };
   }, [dispatch, id]);
 
-  if (invoiceDetailStatus === 'loading' || (!selectedInvoice && !error)) {
+  if (invoiceDetailStatus === 'loading' || (!selectedInvoice && !invoiceDetailError)) {
     return <Loading label="Đang tải chi tiết hóa đơn..." />;
   }
 
-  if (error || !selectedInvoice) {
+  if (invoiceDetailError || !selectedInvoice) {
     return (
       <div className="space-y-4">
         <Link to={ROUTES.TENANT_INVOICES}>
@@ -52,7 +52,7 @@ export function TenantInvoiceDetailPage() {
             Quay lại danh sách hóa đơn
           </Button>
         </Link>
-        <Alert variant="danger">{error ?? 'Không tìm thấy hóa đơn.'}</Alert>
+        <Alert variant="danger">{invoiceDetailError ?? 'Không tìm thấy hóa đơn.'}</Alert>
       </div>
     );
   }

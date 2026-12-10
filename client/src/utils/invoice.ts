@@ -9,6 +9,12 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   OTHER: 'Khác',
 };
 
+export const PERIOD_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export function isValidPeriod(period: string): boolean {
+  return PERIOD_REGEX.test(period.trim());
+}
+
 /**
  * Kiểm tra hóa đơn quá hạn động theo múi giờ Asia/Ho_Chi_Minh (Handbook §8.5).
  */

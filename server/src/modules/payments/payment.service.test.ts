@@ -3,8 +3,15 @@ import mongoose from 'mongoose';
 import { AppError } from '../../utils/AppError';
 import { ERROR_CODES } from '../../utils/errorCodes';
 import { InvoiceModel } from '../invoices/invoice.model';
+import { PropertyModel } from '../properties/property.model';
+import { RoomModel } from '../rooms/room.model';
+import { UserModel } from '../users/user.model';
 import { PaymentModel } from './payment.model';
-import { getOwnerPaymentById, recordPayment } from './payment.service';
+import {
+  getOwnerPaymentById,
+  listOwnerPayments,
+  recordPayment,
+} from './payment.service';
 
 const OWNER_ID = '507f1f77bcf86cd799439011';
 const OTHER_OWNER_ID = '507f1f77bcf86cd799439099';
@@ -171,5 +178,64 @@ describe('Payment Service (Handbook §8.6, §15.8, §27, §50.5)', () => {
       status: 403,
       code: ERROR_CODES.AUTH_FORBIDDEN,
     });
+  });
+
+  it('scopes InvoiceModel.find by ownerId and ignores non-hex 12-char search as ObjectId in listOwnerPayments', async () => {
+    const roomId = new mongoose.Types.ObjectId('507f1f77bcf86cd799439021');
+    const tenantId = new mongoose.Types.ObjectId('507f1f77bcf86cd799439022');
+    const propertyId = new mongoose.Types.ObjectId('507f1f77bcf86cd799439023');
+
+    vi.spyOn(PropertyModel, 'find').mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValue([{ _id: propertyId }]),
+    } as never);
+    vi.spyOn(InvoiceModel, 'distinct').mockResolvedValue([tenantId] as never);
+    vi.spyOn(RoomModel, 'find').mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValue([{ _id: roomId }]),
+    } as never);
+    vi.spyOn(UserModel, 'find').mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValue([{ _id: tenantId }]),
+    } as never);
+
+    const invoiceFindSpy = vi.spyOn(InvoiceModel, 'find').mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValue([]),
+    } as never);
+
+    const paymentFindChain = {
+      sort: vi.fn().mockReturnThis(),
+      skip: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      populate: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValue([]),
+    };
+    const paymentFindSpy = vi
+      .spyOn(PaymentModel, 'find')
+      .mockReturnValue(paymentFindChain as never);
+    vi.spyOn(PaymentModel, 'countDocuments').mockResolvedValue(0 as never);
+
+    await listOwnerPayments(OWNER_ID, {
+      page: 1,
+      limit: 10,
+      search: 'twelve-chars',
+    });
+
+    const ownerObjectId = new mongoose.Types.ObjectId(OWNER_ID);
+    expect(invoiceFindSpy).toHaveBeenCalledWith({
+      ownerId: ownerObjectId,
+      roomId: { $in: [roomId] },
+    });
+    expect(invoiceFindSpy).toHaveBeenCalledWith({
+      ownerId: ownerObjectId,
+      tenantId: { $in: [tenantId] },
+    });
+
+    const passedFilter = paymentFindSpy.mock.calls[0]?.[0] as {
+      $or?: Array<Record<string, unknown>>;
+    };
+    expect(passedFilter.$or).toBeDefined();
+    expect(passedFilter.$or?.some((clause) => '_id' in clause)).toBe(false);
   });
 });

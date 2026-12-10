@@ -47,6 +47,28 @@ export const tenantInvoiceService = {
     };
   },
 
+  async getTenantAllUnpaidInvoices(): Promise<Invoice[]> {
+    const firstPage = await this.getTenantInvoices({
+      page: 1,
+      limit: 100,
+      status: 'UNPAID',
+    });
+
+    const allItems = [...firstPage.items];
+    const totalPages = firstPage.meta.totalPages;
+
+    for (let page = 2; page <= totalPages; page += 1) {
+      const nextPage = await this.getTenantInvoices({
+        page,
+        limit: 100,
+        status: 'UNPAID',
+      });
+      allItems.push(...nextPage.items);
+    }
+
+    return allItems;
+  },
+
   async getTenantInvoiceById(id: string): Promise<Invoice> {
     const response = await apiClient.get<ApiSuccessResponse<Invoice>>(
       `/tenant/invoices/${id}`

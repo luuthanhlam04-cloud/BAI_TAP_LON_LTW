@@ -4,19 +4,31 @@ import type { PaginationMeta } from '../../types/api';
 import type { Contract, ContractStatus } from '../../types/contract';
 import type { Invoice, TenantInvoiceListQuery } from '../../types/invoice';
 import { getApiErrorMessage } from '../../utils/format';
+import { computeIsOverdue } from '../../utils/invoice';
 
 export type AsyncStatus = 'idle' | 'loading' | 'succeeded' | 'failed';
+
+export interface TenantUnpaidSummary {
+  unpaidCount: number;
+  overdueCount: number;
+  totalUnpaidAmount: number;
+}
 
 export interface TenantPortalState {
   contracts: Contract[];
   contractsMeta: PaginationMeta;
   contractsStatus: AsyncStatus;
+  contractsError: string | null;
   invoices: Invoice[];
   invoicesMeta: PaginationMeta;
   invoicesStatus: AsyncStatus;
+  invoicesError: string | null;
+  unpaidSummary: TenantUnpaidSummary;
+  unpaidSummaryStatus: AsyncStatus;
+  unpaidSummaryError: string | null;
   selectedInvoice: Invoice | null;
   invoiceDetailStatus: AsyncStatus;
-  error: string | null;
+  invoiceDetailError: string | null;
 }
 
 const DEFAULT_META: PaginationMeta = {
@@ -26,16 +38,27 @@ const DEFAULT_META: PaginationMeta = {
   totalPages: 0,
 };
 
+const DEFAULT_UNPAID_SUMMARY: TenantUnpaidSummary = {
+  unpaidCount: 0,
+  overdueCount: 0,
+  totalUnpaidAmount: 0,
+};
+
 const initialState: TenantPortalState = {
   contracts: [],
   contractsMeta: DEFAULT_META,
   contractsStatus: 'idle',
+  contractsError: null,
   invoices: [],
   invoicesMeta: DEFAULT_META,
   invoicesStatus: 'idle',
+  invoicesError: null,
+  unpaidSummary: DEFAULT_UNPAID_SUMMARY,
+  unpaidSummaryStatus: 'idle',
+  unpaidSummaryError: null,
   selectedInvoice: null,
   invoiceDetailStatus: 'idle',
-  error: null,
+  invoiceDetailError: null,
 };
 
 export const fetchTenantContracts = createAsyncThunk(
@@ -80,23 +103,53 @@ export const fetchTenantInvoiceById = createAsyncThunk(
   }
 );
 
+export const fetchTenantUnpaidSummary = createAsyncThunk(
+  'tenantPortal/fetchUnpaidSummary',
+  async (_, { rejectWithValue }): Promise<TenantUnpaidSummary | ReturnType<typeof rejectWithValue>> => {
+    try {
+      const unpaidInvoices = await tenantInvoiceService.getTenantAllUnpaidInvoices();
+      const overdueCount = unpaidInvoices.filter((inv) =>
+        computeIsOverdue(inv.status, inv.dueDate, inv.isOverdue)
+      ).length;
+      const totalUnpaidAmount = unpaidInvoices.reduce(
+        (sum, inv) => sum + inv.totalAmount,
+        0
+      );
+
+      return {
+        unpaidCount: unpaidInvoices.length,
+        overdueCount,
+        totalUnpaidAmount,
+      };
+    } catch (err) {
+      return rejectWithValue(
+        getApiErrorMessage(err, 'Không thể tải thống kê hóa đơn chưa thanh toán.')
+      );
+    }
+  }
+);
+
 const tenantPortalSlice = createSlice({
   name: 'tenantPortal',
   initialState,
   reducers: {
     clearTenantPortalError(state) {
-      state.error = null;
+      state.contractsError = null;
+      state.invoicesError = null;
+      state.unpaidSummaryError = null;
+      state.invoiceDetailError = null;
     },
     clearSelectedTenantInvoice(state) {
       state.selectedInvoice = null;
       state.invoiceDetailStatus = 'idle';
+      state.invoiceDetailError = null;
     },
   },
   extraReducers: (builder) => {
     builder
       .addCase(fetchTenantContracts.pending, (state) => {
         state.contractsStatus = 'loading';
-        state.error = null;
+        state.contractsError = null;
       })
       .addCase(fetchTenantContracts.fulfilled, (state, action) => {
         state.contractsStatus = 'succeeded';
@@ -105,11 +158,11 @@ const tenantPortalSlice = createSlice({
       })
       .addCase(fetchTenantContracts.rejected, (state, action) => {
         state.contractsStatus = 'failed';
-        state.error = (action.payload as string) ?? 'Lỗi tải hợp đồng';
+        state.contractsError = (action.payload as string) ?? 'Lỗi tải hợp đồng';
       })
       .addCase(fetchTenantInvoices.pending, (state) => {
         state.invoicesStatus = 'loading';
-        state.error = null;
+        state.invoicesError = null;
       })
       .addCase(fetchTenantInvoices.fulfilled, (state, action) => {
         state.invoicesStatus = 'succeeded';
@@ -118,11 +171,24 @@ const tenantPortalSlice = createSlice({
       })
       .addCase(fetchTenantInvoices.rejected, (state, action) => {
         state.invoicesStatus = 'failed';
-        state.error = (action.payload as string) ?? 'Lỗi tải hóa đơn';
+        state.invoicesError = (action.payload as string) ?? 'Lỗi tải hóa đơn';
+      })
+      .addCase(fetchTenantUnpaidSummary.pending, (state) => {
+        state.unpaidSummaryStatus = 'loading';
+        state.unpaidSummaryError = null;
+      })
+      .addCase(fetchTenantUnpaidSummary.fulfilled, (state, action) => {
+        state.unpaidSummaryStatus = 'succeeded';
+        state.unpaidSummary = action.payload as TenantUnpaidSummary;
+      })
+      .addCase(fetchTenantUnpaidSummary.rejected, (state, action) => {
+        state.unpaidSummaryStatus = 'failed';
+        state.unpaidSummaryError =
+          (action.payload as string) ?? 'Lỗi tải thống kê hóa đơn chưa thanh toán';
       })
       .addCase(fetchTenantInvoiceById.pending, (state) => {
         state.invoiceDetailStatus = 'loading';
-        state.error = null;
+        state.invoiceDetailError = null;
       })
       .addCase(fetchTenantInvoiceById.fulfilled, (state, action) => {
         state.invoiceDetailStatus = 'succeeded';
@@ -130,7 +196,8 @@ const tenantPortalSlice = createSlice({
       })
       .addCase(fetchTenantInvoiceById.rejected, (state, action) => {
         state.invoiceDetailStatus = 'failed';
-        state.error = (action.payload as string) ?? 'Lỗi tải chi tiết hóa đơn';
+        state.invoiceDetailError =
+          (action.payload as string) ?? 'Lỗi tải chi tiết hóa đơn';
       });
   },
 });

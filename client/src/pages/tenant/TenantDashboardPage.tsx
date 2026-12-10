@@ -16,6 +16,7 @@ import { useAppDispatch, useAppSelector } from '../../store';
 import {
   fetchTenantContracts,
   fetchTenantInvoices,
+  fetchTenantUnpaidSummary,
 } from '../../store/slices/tenantPortalSlice';
 import type { ContractRoomRef } from '../../types/contract';
 import type { PropertyRef, TenantSummary } from '../../types/room';
@@ -25,16 +26,28 @@ import { computeIsOverdue } from '../../utils/invoice';
 export function TenantDashboardPage() {
   const { user } = useAuth();
   const dispatch = useAppDispatch();
-  const { contracts, contractsStatus, invoices, invoicesStatus, error } =
-    useAppSelector((state) => state.tenantPortal);
+  const {
+    contracts,
+    contractsStatus,
+    contractsError,
+    invoices,
+    invoicesStatus,
+    invoicesError,
+    unpaidSummary,
+    unpaidSummaryStatus,
+    unpaidSummaryError,
+  } = useAppSelector((state) => state.tenantPortal);
 
   useEffect(() => {
-    void dispatch(fetchTenantContracts({ page: 1, limit: 10 }));
+    void dispatch(fetchTenantContracts({ page: 1, limit: 10, status: 'ACTIVE' }));
     void dispatch(fetchTenantInvoices({ page: 1, limit: 10 }));
+    void dispatch(fetchTenantUnpaidSummary());
   }, [dispatch]);
 
   const isLoading =
-    contractsStatus === 'loading' || invoicesStatus === 'loading';
+    contractsStatus === 'loading' ||
+    invoicesStatus === 'loading' ||
+    unpaidSummaryStatus === 'loading';
 
   const activeContract = contracts.find((c) => c.status === 'ACTIVE');
   const activeRoom =
@@ -50,13 +63,8 @@ export function TenantDashboardPage() {
       ? (activeContract.ownerId as TenantSummary)
       : null;
 
-  const unpaidInvoices = invoices.filter((inv) => inv.status === 'UNPAID');
-  const overdueInvoices = unpaidInvoices.filter((inv) =>
-    computeIsOverdue(inv.status, inv.dueDate, inv.isOverdue)
-  );
-  const totalUnpaidAmount = unpaidInvoices.reduce(
-    (sum, inv) => sum + inv.totalAmount,
-    0
+  const dashboardErrors = [contractsError, invoicesError, unpaidSummaryError].filter(
+    (msg): msg is string => Boolean(msg)
   );
 
   return (
@@ -66,7 +74,11 @@ export function TenantDashboardPage() {
         subtitle="Theo dõi thông tin phòng đang thuê, hợp đồng và hóa đơn hàng tháng của bạn."
       />
 
-      {error && <Alert variant="danger">{error}</Alert>}
+      {dashboardErrors.map((errMsg, index) => (
+        <Alert key={`${errMsg}-${index}`} variant="danger">
+          {errMsg}
+        </Alert>
+      ))}
 
       {isLoading && contracts.length === 0 && invoices.length === 0 ? (
         <Loading label="Đang tải dữ liệu cổng người thuê..." />
@@ -76,25 +88,25 @@ export function TenantDashboardPage() {
             <StatCard
               label="Phòng đang thuê"
               value={activeRoom ? activeRoom.name : 'Chưa có'}
-              helper={activeProperty ? activeProperty.name : 'Không có hợp đồng ACTIVE'}
+              helper={activeProperty ? activeProperty.name : 'Không có hợp đồng đang hiệu lực'}
               icon={<DoorOpen className="h-5 w-5" />}
             />
             <StatCard
               label="Hóa đơn chưa thanh toán"
-              value={unpaidInvoices.length}
-              helper="Trong 10 hóa đơn gần nhất"
+              value={unpaidSummary.unpaidCount}
+              helper="Tổng số hóa đơn chưa đóng"
               icon={<Receipt className="h-5 w-5" />}
             />
             <StatCard
               label="Hóa đơn quá hạn"
-              value={overdueInvoices.length}
+              value={unpaidSummary.overdueCount}
               helper="Cần ưu tiên thanh toán"
               icon={<AlertTriangle className="h-5 w-5" />}
             />
             <StatCard
               label="Tổng tiền cần đóng"
-              value={formatVnd(totalUnpaidAmount)}
-              helper="Tổng các hóa đơn UNPAID"
+              value={formatVnd(unpaidSummary.totalUnpaidAmount)}
+              helper="Tổng các hóa đơn chưa thanh toán"
               icon={<Wallet className="h-5 w-5" />}
             />
           </div>

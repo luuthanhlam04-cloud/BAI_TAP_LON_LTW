@@ -18,7 +18,7 @@ import { formatDateVN, formatVnd } from '../../utils/format';
 
 export function TenantContractPage() {
   const dispatch = useAppDispatch();
-  const { contracts, contractsMeta, contractsStatus, error } = useAppSelector(
+  const { contracts, contractsMeta, contractsStatus, contractsError } = useAppSelector(
     (state) => state.tenantPortal
   );
   const [statusFilter, setStatusFilter] = useState<'' | ContractStatus>('');
@@ -147,7 +147,7 @@ export function TenantContractPage() {
         }
       />
 
-      {error && <Alert variant="danger">{error}</Alert>}
+      {contractsError && <Alert variant="danger">{contractsError}</Alert>}
 
       <Card>
         <CardHeader

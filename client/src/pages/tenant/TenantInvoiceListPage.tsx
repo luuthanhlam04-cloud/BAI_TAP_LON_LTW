@@ -25,16 +25,17 @@ import type {
 } from '../../types/invoice';
 import type { PropertyRef } from '../../types/room';
 import { formatDateVN, formatVnd } from '../../utils/format';
-import { computeIsOverdue } from '../../utils/invoice';
+import { computeIsOverdue, isValidPeriod } from '../../utils/invoice';
 
 export function TenantInvoiceListPage() {
   const dispatch = useAppDispatch();
-  const { invoices, invoicesMeta, invoicesStatus, error } = useAppSelector(
+  const { invoices, invoicesMeta, invoicesStatus, invoicesError } = useAppSelector(
     (state) => state.tenantPortal
   );
 
   const [statusFilter, setStatusFilter] = useState<'' | InvoiceStatus>('');
   const [periodInput, setPeriodInput] = useState('');
+  const [appliedPeriod, setAppliedPeriod] = useState('');
   const debouncedPeriod = useDebounce(periodInput, 400);
 
   const { page, limit, goToPage, resetPage } = usePagination({
@@ -42,21 +43,31 @@ export function TenantInvoiceListPage() {
     initialLimit: 10,
   });
 
-  useEffect(() => {
-    const trimmedPeriod = debouncedPeriod.trim();
-    const validPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(trimmedPeriod)
-      ? trimmedPeriod
-      : undefined;
+  const trimmedDebouncedPeriod = debouncedPeriod.trim();
+  const periodError =
+    trimmedDebouncedPeriod !== '' && !isValidPeriod(trimmedDebouncedPeriod)
+      ? 'Kỳ hóa đơn phải theo định dạng YYYY-MM (tháng 01–12).'
+      : null;
 
+  useEffect(() => {
+    if (trimmedDebouncedPeriod === '' || isValidPeriod(trimmedDebouncedPeriod)) {
+      if (trimmedDebouncedPeriod !== appliedPeriod) {
+        setAppliedPeriod(trimmedDebouncedPeriod);
+        resetPage();
+      }
+    }
+  }, [trimmedDebouncedPeriod, appliedPeriod, resetPage]);
+
+  useEffect(() => {
     void dispatch(
       fetchTenantInvoices({
         page,
         limit,
         ...(statusFilter ? { status: statusFilter } : {}),
-        ...(validPeriod ? { period: validPeriod } : {}),
+        ...(appliedPeriod ? { period: appliedPeriod } : {}),
       })
     );
-  }, [dispatch, page, limit, statusFilter, debouncedPeriod]);
+  }, [dispatch, page, limit, statusFilter, appliedPeriod]);
 
   const handleStatusChange = (value: '' | InvoiceStatus) => {
     setStatusFilter(value);
@@ -159,23 +170,26 @@ export function TenantInvoiceListPage() {
         subtitle="Xem toàn bộ hóa đơn hiện tại và lịch sử hóa đơn theo từng kỳ."
       />
 
-      {error && <Alert variant="danger">{error}</Alert>}
+      {invoicesError && <Alert variant="danger">{invoicesError}</Alert>}
 
       <Card>
         <CardHeader
           title="Danh sách hóa đơn"
           subtitle={`Tổng cộng ${invoicesMeta.total} hóa đơn`}
           action={
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="w-40">
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="w-48">
                 <Input
                   placeholder="Kỳ (YYYY-MM)"
                   value={periodInput}
-                  onChange={(e) => {
-                    setPeriodInput(e.target.value);
-                    resetPage();
-                  }}
+                  hasError={Boolean(periodError)}
+                  onChange={(e) => setPeriodInput(e.target.value)}
                 />
+                {periodError && (
+                  <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                    {periodError}
+                  </p>
+                )}
               </div>
               <div className="w-44">
                 <Select

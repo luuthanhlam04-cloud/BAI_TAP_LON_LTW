@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import { ERROR_CODES } from '../../utils/errorCodes';
+import { isValidObjectId } from '../../utils/objectId';
 import { PropertyModel } from '../properties/property.model';
 import { RoomModel } from '../rooms/room.model';
 import { UserModel } from '../users/user.model';
@@ -268,7 +269,10 @@ export async function listOwnerPayments(ownerId: string, query: ListPaymentsQuer
     const matchingInvoiceIdsFromRooms =
       matchingRoomIds.length > 0
         ? (
-            await InvoiceModel.find({ roomId: { $in: matchingRoomIds } })
+            await InvoiceModel.find({
+              ownerId: ownerObjectId,
+              roomId: { $in: matchingRoomIds },
+            })
               .select('_id')
               .lean()
           ).map((inv) => inv._id)
@@ -277,7 +281,10 @@ export async function listOwnerPayments(ownerId: string, query: ListPaymentsQuer
     const matchingInvoiceIdsFromTenants =
       matchingTenantIds.length > 0
         ? (
-            await InvoiceModel.find({ tenantId: { $in: matchingTenantIds } })
+            await InvoiceModel.find({
+              ownerId: ownerObjectId,
+              tenantId: { $in: matchingTenantIds },
+            })
               .select('_id')
               .lean()
           ).map((inv) => inv._id)
@@ -299,8 +306,9 @@ export async function listOwnerPayments(ownerId: string, query: ListPaymentsQuer
       searchOr.push({ invoiceId: { $in: allMatchingInvoiceIds } });
     }
 
-    if (mongoose.isValidObjectId(query.search.trim())) {
-      searchOr.push({ _id: new mongoose.Types.ObjectId(query.search.trim()) });
+    const trimmedSearch = query.search.trim();
+    if (isValidObjectId(trimmedSearch)) {
+      searchOr.push({ _id: new mongoose.Types.ObjectId(trimmedSearch) });
     }
 
     filter.$or = searchOr;
