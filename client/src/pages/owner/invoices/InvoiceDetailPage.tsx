@@ -1,8 +1,10 @@
+import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { Loading } from '../../../components/common/Loading';
 import { PageHeader } from '../../../components/layout/PageHeader';
+import { RecordPaymentModal } from '../../../components/payments/RecordPaymentModal';
 import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
 import { ROUTES } from '../../../constants/routes';
@@ -38,7 +40,14 @@ export function InvoiceDetailPage() {
   const { hoaDonDangXem: hoaDon, taiChiTiet } = useAppSelector((trangThai) => trangThai.invoices);
   const [lanTai, datLanTai] = useState(0);
   const [khoaDaGui, datKhoaDaGui] = useState('');
+  const [moGhiNhanThanhToan, datMoGhiNhanThanhToan] = useState(false);
+  const [thongBaoThanhToan, datThongBaoThanhToan] = useState<string | null>(null);
   const khoaYeuCau = `${maHoaDon ?? ''}:${lanTai}`;
+
+  useEffect(() => {
+    datMoGhiNhanThanhToan(false);
+    datThongBaoThanhToan(null);
+  }, [maHoaDon]);
 
   useEffect(() => {
     if (!maHoaDon) return;
@@ -71,9 +80,37 @@ export function InvoiceDetailPage() {
     return <section>{tieuDe}<EmptyState title="Không có dữ liệu cho hóa đơn này" /></section>;
   }
 
+  const tieuDeCoHanhDong = (
+    <PageHeader
+      title="Chi tiết hóa đơn"
+      backTo={veDanhSach}
+      backLabel="Danh sách hóa đơn"
+      action={
+        hoaDon.status === 'UNPAID' ? (
+          <Button
+            size="sm"
+            leftIcon={<CheckCircle2 className="h-4 w-4" />}
+            onClick={() => datMoGhiNhanThanhToan(true)}
+          >
+            Ghi nhận thanh toán
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+
   return (
     <section>
-      {tieuDe}
+      {tieuDeCoHanhDong}
+      {thongBaoThanhToan && (
+        <Alert
+          variant="success"
+          className="mb-4"
+          onClose={() => datThongBaoThanhToan(null)}
+        >
+          {thongBaoThanhToan}
+        </Alert>
+      )}
       <div className="divide-y divide-stone-200 border-y border-stone-200 dark:divide-zinc-800 dark:border-zinc-800">
         <section className="space-y-4 py-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -111,6 +148,21 @@ export function InvoiceDetailPage() {
           </dl>
         </section>
       </div>
+      <RecordPaymentModal
+        isOpen={moGhiNhanThanhToan}
+        onClose={() => datMoGhiNhanThanhToan(false)}
+        invoice={{
+          id: hoaDon._id,
+          period: hoaDon.period,
+          roomName: hoaDon.room?.name,
+          tenantName: hoaDon.tenant?.fullName,
+          totalAmount: hoaDon.totalAmount,
+        }}
+        onSuccess={() => {
+          datThongBaoThanhToan('Đã ghi nhận thanh toán đủ cho hóa đơn này.');
+          datLanTai((lan) => lan + 1);
+        }}
+      />
     </section>
   );
 }
