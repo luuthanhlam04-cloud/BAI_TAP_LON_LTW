@@ -63,6 +63,32 @@ const InvoiceDetailPage = lazy(() =>
   import('../pages/owner/invoices/InvoiceDetailPage').then((m) => ({ default: m.InvoiceDetailPage }))
 );
 
+// Tenant Portal & Payment — Thành viên 5
+const PaymentListPage = lazy(() =>
+  import('../pages/owner/payments/PaymentListPage').then((m) => ({
+    default: m.PaymentListPage,
+  }))
+);
+const TenantDashboardPage = lazy(() =>
+  import('../pages/tenant/TenantDashboardPage').then((m) => ({
+    default: m.TenantDashboardPage,
+  }))
+);
+const TenantContractPage = lazy(() =>
+  import('../pages/tenant/TenantContractPage').then((m) => ({
+    default: m.TenantContractPage,
+  }))
+);
+const TenantInvoiceListPage = lazy(() =>
+  import('../pages/tenant/TenantInvoiceListPage').then((m) => ({
+    default: m.TenantInvoiceListPage,
+  }))
+);
+const TenantInvoiceDetailPage = lazy(() =>
+  import('../pages/tenant/TenantInvoiceDetailPage').then((m) => ({
+    default: m.TenantInvoiceDetailPage,
+  }))
+);
 /**
  * Hệ thống định tuyến toàn dự án theo Project Handbook V1.1.1 §18:
  * - Nested routes với PublicLayout, OwnerLayout, TenantLayout + <Outlet />
@@ -232,17 +258,7 @@ export function AppRouter() {
               />
 
               {/* Payment (Thành viên 5) */}
-              <Route
-                path={ROUTES.OWNER_PAYMENTS}
-                element={
-                  <ModulePlaceholderPage
-                    title="Lịch sử thanh toán"
-                    moduleOwner="Thành viên 5 — Tenant Portal & Payment"
-                    handbookSection="§15.8 & §27"
-                    description="Ghi nhận thanh toán toàn bộ hóa đơn và tra cứu lịch sử thu tiền."
-                  />
-                }
-              />
+              <Route path={ROUTES.OWNER_PAYMENTS} element={<PaymentListPage />} />
 
               {/* Maintenance & Contacts (Thành viên 6 / 3) */}
               <Route
@@ -275,47 +291,19 @@ export function AppRouter() {
             <Route element={<TenantLayout />}>
               <Route
                 path={ROUTES.TENANT_DASHBOARD}
-                element={
-                  <ModulePlaceholderPage
-                    title="Tổng quan người thuê"
-                    moduleOwner="Thành viên 5 — Tenant Portal & Payment"
-                    handbookSection="§18.3"
-                    description="Xem nhanh thông tin phòng đang thuê và hóa đơn gần nhất."
-                  />
-                }
+                element={<TenantDashboardPage />}
               />
               <Route
                 path={ROUTES.TENANT_CONTRACT}
-                element={
-                  <ModulePlaceholderPage
-                    title="Hợp đồng của tôi"
-                    moduleOwner="Thành viên 5 — Tenant Portal & Payment"
-                    handbookSection="§15.5 & §18.3"
-                    description="Xem hợp đồng đang hiệu lực và lịch sử hợp đồng qua GET /api/v1/tenant/contracts."
-                  />
-                }
+                element={<TenantContractPage />}
               />
               <Route
                 path={ROUTES.TENANT_INVOICES}
-                element={
-                  <ModulePlaceholderPage
-                    title="Hóa đơn của tôi"
-                    moduleOwner="Thành viên 5 — Tenant Portal & Payment"
-                    handbookSection="§15.7 & §28"
-                    description="Danh sách hóa đơn hàng tháng của người thuê."
-                  />
-                }
+                element={<TenantInvoiceListPage />}
               />
               <Route
                 path={ROUTES.TENANT_INVOICE_DETAIL}
-                element={
-                  <ModulePlaceholderPage
-                    title="Chi tiết hóa đơn"
-                    moduleOwner="Thành viên 5 — Tenant Portal & Payment"
-                    handbookSection="§15.7"
-                    description="Chi tiết các khoản phí theo snapshot hợp đồng."
-                  />
-                }
+                element={<TenantInvoiceDetailPage />}
               />
               <Route
                 path={ROUTES.TENANT_MAINTENANCE}

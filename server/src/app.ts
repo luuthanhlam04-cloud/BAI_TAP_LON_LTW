@@ -10,6 +10,8 @@ import {
 } from './modules/contracts/contract.route';
 import { boDinhTuyenHoaDonChuNha } from './modules/invoices/invoice.route';
 import { boDinhTuyenChiSo } from './modules/meter-readings/meter.route';
+import { tenantInvoiceRouter } from './modules/invoices/tenantInvoice.route';
+import { paymentRouter, invoicePaymentRouter } from './modules/payments/payment.route';
 
 const app = express();
 
@@ -49,8 +51,14 @@ app.use('/api/v1/tenant/contracts', tenantContractRouter);
 app.use('/api/v1/meter-readings', boDinhTuyenChiSo);
 app.use('/api/v1/invoices', boDinhTuyenHoaDonChuNha);
 
+// Tenant Portal & Payment routes (Thành viên 5)
+app.use('/api/v1/tenant/invoices', tenantInvoiceRouter);
+app.use('/api/v1/payments', paymentRouter);
+app.use('/api/v1/invoices', invoicePaymentRouter);
+
 // 404 & Centralized Error Handler
 app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
+

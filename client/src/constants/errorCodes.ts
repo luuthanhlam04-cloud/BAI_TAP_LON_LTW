@@ -15,6 +15,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng.',
   CONTRACT_ALREADY_ACTIVE: 'Phòng này đã có hợp đồng đang hiệu lực.',
   CONTRACT_ALREADY_ENDED: 'Hợp đồng này đã kết thúc trước đó.',
+  INVOICE_ALREADY_PAID: 'Hóa đơn này đã được thanh toán trước đó.',
+  PAYMENT_ALREADY_EXISTS: 'Hóa đơn này đã có giao dịch thanh toán được ghi nhận.',
+  PAYMENT_AMOUNT_MISMATCH: 'Số tiền thanh toán không khớp với tổng tiền của hóa đơn.',
   VALIDATION_ERROR: 'Dữ liệu nhập vào chưa hợp lệ. Vui lòng kiểm tra lại.',
   INTERNAL_ERROR: 'Có lỗi xảy ra trên hệ thống. Vui lòng thử lại sau.',
 };
