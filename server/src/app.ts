@@ -12,6 +12,7 @@ import { boDinhTuyenHoaDonChuNha } from './modules/invoices/invoice.route';
 import { boDinhTuyenChiSo } from './modules/meter-readings/meter.route';
 import { ownerPropertyRouter } from './modules/properties/property.route';
 import { ownerRoomRouter, publicRoomRouter } from './modules/rooms/room.route';
+import { contactRequestRouter } from './modules/contact-requests/contactRequest.route';
 
 const app = express();
 
@@ -53,6 +54,7 @@ app.use('/api/v1/invoices', boDinhTuyenHoaDonChuNha);
 app.use('/api/v1/properties', ownerPropertyRouter);
 app.use('/api/v1/rooms', ownerRoomRouter);
 app.use('/api/v1/public/rooms', publicRoomRouter);
+app.use('/api/v1/contact-requests', contactRequestRouter);
 
 // 404 & Centralized Error Handler
 app.use(notFoundHandler);

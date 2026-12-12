@@ -3,6 +3,22 @@ import { buildPaginationMeta } from '../../utils/apiResponse';
 import { ERROR_CODES } from '../../utils/errorCodes';
 import { PropertyModel } from './property.model';
 import { RoomModel } from '../rooms/room.model';
+import { ContractModel } from '../contracts/contract.model';
+
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function findOwnedProperty(ownerId: string, propertyId: string) {
+  const property = await PropertyModel.findById(propertyId);
+  if (!property) {
+    throw new AppError(404, ERROR_CODES.PROPERTY_NOT_FOUND, 'Property not found');
+  }
+  if (String(property.ownerId) !== ownerId) {
+    throw new AppError(403, ERROR_CODES.PROPERTY_FORBIDDEN, 'Property is not owned by this owner');
+  }
+  return property;
+}
 
 export interface PropertyInput {
   name: string;
@@ -22,9 +38,10 @@ export async function listOwnerProperties(ownerId: string, query: PropertyListQu
   const filter: Record<string, unknown> = { ownerId };
   if (query.isActive !== undefined) filter.isActive = query.isActive;
   if (query.search) {
+    const search = escapeRegex(query.search);
     filter.$or = [
-      { name: { $regex: query.search, $options: 'i' } },
-      { address: { $regex: query.search, $options: 'i' } },
+      { name: { $regex: search, $options: 'i' } },
+      { address: { $regex: search, $options: 'i' } },
     ];
   }
 
@@ -44,11 +61,7 @@ export async function listOwnerProperties(ownerId: string, query: PropertyListQu
 }
 
 export async function getOwnerProperty(ownerId: string, propertyId: string) {
-  const property = await PropertyModel.findOne({ _id: propertyId, ownerId }).lean();
-  if (!property) {
-    throw new AppError(404, ERROR_CODES.PROPERTY_NOT_FOUND, 'Property not found');
-  }
-  return property;
+  return findOwnedProperty(ownerId, propertyId);
 }
 
 export async function createProperty(ownerId: string, input: PropertyInput) {
@@ -62,10 +75,7 @@ export async function createProperty(ownerId: string, input: PropertyInput) {
 }
 
 export async function updateProperty(ownerId: string, propertyId: string, input: Partial<PropertyInput>) {
-  const property = await PropertyModel.findOne({ _id: propertyId, ownerId });
-  if (!property) {
-    throw new AppError(404, ERROR_CODES.PROPERTY_NOT_FOUND, 'Property not found');
-  }
+  const property = await findOwnedProperty(ownerId, propertyId);
 
   if (input.name !== undefined) property.name = input.name;
   if (input.address !== undefined) property.address = input.address;
@@ -76,17 +86,14 @@ export async function updateProperty(ownerId: string, propertyId: string, input:
 }
 
 export async function deactivateProperty(ownerId: string, propertyId: string) {
-  const property = await PropertyModel.findOne({ _id: propertyId, ownerId });
-  if (!property) {
-    throw new AppError(404, ERROR_CODES.PROPERTY_NOT_FOUND, 'Property not found');
-  }
+  const property = await findOwnedProperty(ownerId, propertyId);
 
   const roomIds = await RoomModel.find({ propertyId }).distinct('_id');
-  if (roomIds.length > 0) {
+  if (await ContractModel.exists({ roomId: { $in: roomIds }, status: 'ACTIVE' })) {
     throw new AppError(
       409,
       ERROR_CODES.VALIDATION_ERROR,
-      'Property cannot be deactivated because it still has rooms'
+      'Property cannot be deactivated because it has an active contract'
     );
   }
 

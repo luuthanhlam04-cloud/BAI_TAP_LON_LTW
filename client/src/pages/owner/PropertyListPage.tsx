@@ -1,168 +1,149 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { Pagination } from '../../components/common/Pagination';
+import { Table, type TableColumn } from '../../components/common/Table';
+import { PageHeader } from '../../components/layout/PageHeader';
+import { Alert } from '../../components/ui/Alert';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Select } from '../../components/ui/Select';
+import { SearchInput } from '../../components/common/SearchInput';
+import { useDebounce } from '../../hooks/useDebounce';
+import { propertyService, type Property } from '../../services/propertyService';
+import type { PaginationMeta } from '../../types/api';
+import { getApiErrorMessage } from '../../utils/format';
 
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  propertyService,
-  type Property,
-} from "../../services/propertyRoomService";
-import { Pagination } from "../../components/common/Pagination";
-import type { PaginationMeta } from "../../types/api";
+const EMPTY_META: PaginationMeta = { page: 1, limit: 10, total: 0, totalPages: 0 };
 
 export default function PropertyListPage() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [isActive, setIsActive] = useState("");
-  const [meta, setMeta] = useState<PaginationMeta>({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
-  });
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search);
+  const [isActive, setIsActive] = useState('');
+  const [meta, setMeta] = useState<PaginationMeta>(EMPTY_META);
+  const [pendingDelete, setPendingDelete] = useState<Property | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const loadProperties = async () => {
+  const loadProperties = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
+      setError('');
       const result = await propertyService.getPage({
         page,
         limit: 10,
-        search: search || undefined,
-        isActive: isActive === "" ? undefined : isActive === "true",
+        search: debouncedSearch || undefined,
+        isActive: isActive === '' ? undefined : isActive === 'true',
       });
       setProperties(result.items);
       if (result.meta) setMeta(result.meta);
-    } catch {
-      setError("Không thể tải danh sách nhà trọ. Vui lòng thử lại.");
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Không thể tải danh sách nhà trọ.'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, debouncedSearch, isActive]);
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm("Bạn muốn ngừng/xóa nhà trọ này?")) return;
+  useEffect(() => {
+    void loadProperties();
+  }, [loadProperties]);
 
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setError('');
     try {
-      await propertyService.remove(id);
+      await propertyService.remove(pendingDelete.id || pendingDelete._id || '');
+      setPendingDelete(null);
       await loadProperties();
-    } catch {
-      alert("Không thể thực hiện thao tác. Hãy kiểm tra điều kiện xóa.");
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Không thể ngừng nhà trọ.'));
+    } finally {
+      setDeleting(false);
     }
   };
 
-  useEffect(() => {
-    loadProperties();
-  }, [page, search, isActive]);
-
-  if (loading) return <p className="p-6">Đang tải dữ liệu...</p>;
-  if (error) return <div className="p-6 text-red-600">{error}</div>;
+  const columns: TableColumn<Property>[] = [
+    { key: 'name', header: 'Tên nhà trọ', render: (property) => <span className="font-medium">{property.name}</span> },
+    { key: 'address', header: 'Địa chỉ', render: (property) => property.address },
+    {
+      key: 'status',
+      header: 'Trạng thái',
+      render: (property) => (
+        <Badge variant={property.isActive ? 'success' : 'neutral'} dot>
+          {property.isActive ? 'Đang hoạt động' : 'Đã ngừng'}
+        </Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Thao tác',
+      render: (property) => {
+        const id = property.id || property._id || '';
+        return (
+          <div className="flex items-center gap-3">
+            <Link to={`/owner/properties/${id}`} className="font-medium text-teal-700 hover:underline dark:text-teal-400">Chi tiết</Link>
+            {property.isActive && (
+              <Button size="sm" variant="ghost" onClick={() => setPendingDelete(property)}>Ngừng</Button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
-    <main className="min-h-screen bg-gray-50 p-6">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">
-              Quản lý nhà trọ
-            </h1>
-            <p className="mt-1 text-gray-500">
-              Danh sách các nhà trọ của bạn
-            </p>
-          </div>
-
-          <Link
-            to="/owner/properties/new"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-          >
-            + Thêm nhà trọ
-          </Link>
-        </div>
-
-        <div className="mb-5 flex flex-wrap gap-3">
-          <input
-            value={search}
-            onChange={(event) => {
-              setPage(1);
-              setSearch(event.target.value);
-            }}
-            placeholder="Tìm theo tên hoặc địa chỉ"
-            className="min-w-64 rounded-lg border bg-white p-2"
-          />
-          <select
-            value={isActive}
-            onChange={(event) => {
-              setPage(1);
-              setIsActive(event.target.value);
-            }}
-            className="rounded-lg border bg-white p-2"
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="true">Đang hoạt động</option>
-            <option value="false">Đã ngừng</option>
-          </select>
-        </div>
-
-        {properties.length === 0 ? (
-          <div className="rounded-xl border bg-white p-10 text-center">
-            <p className="text-gray-500">Bạn chưa có nhà trọ nào.</p>
-            <Link
-              to="/owner/properties/new"
-              className="mt-3 inline-block text-blue-600"
-            >
-              Thêm nhà trọ đầu tiên
-            </Link>
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-gray-100 text-gray-600">
-                <tr>
-                  <th className="p-4">Tên nhà</th>
-                  <th className="p-4">Địa chỉ</th>
-                  <th className="p-4">Trạng thái</th>
-                  <th className="p-4">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {properties.map((property) => {
-                  const id = property.id || property._id || "";
-                  return (
-                    <tr key={id} className="border-t">
-                      <td className="p-4 font-medium">{property.name}</td>
-                      <td className="p-4">{property.address}</td>
-                      <td className="p-4">
-                        {property.isActive ? "Đang hoạt động" : "Đã ngừng"}
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-3">
-                          <Link
-                            to={`/owner/properties/${id}`}
-                            className="text-blue-600 hover:underline"
-                          >
-                            Chi tiết
-                          </Link>
-                          <button
-                            onClick={() => handleDelete(id)}
-                            className="text-red-600 hover:underline"
-                          >
-                            Ngừng/xóa
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <div className="px-4">
-              <Pagination meta={meta} onPageChange={setPage} />
-            </div>
-          </div>
-        )}
+    <div>
+      <PageHeader
+        title="Quản lý nhà trọ"
+        subtitle="Danh sách và trạng thái các nhà trọ của bạn."
+        action={<Link to="/owner/properties/new"><Button>Thêm nhà trọ</Button></Link>}
+      />
+      {error && <Alert variant="danger" className="mb-5">{error}</Alert>}
+      <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+        <SearchInput
+          value={search}
+          onChange={(value) => {
+            setPage(1);
+            setSearch(value);
+          }}
+          placeholder="Tìm theo tên hoặc địa chỉ"
+        />
+        <Select
+          value={isActive}
+          onChange={(event) => {
+            setPage(1);
+            setIsActive(event.target.value);
+          }}
+          options={[
+            { value: 'true', label: 'Đang hoạt động' },
+            { value: 'false', label: 'Đã ngừng' },
+          ]}
+          placeholder="Tất cả trạng thái"
+        />
       </div>
-    </main>
+      <Table
+        columns={columns}
+        data={properties}
+        rowKey={(property) => property.id || property._id || property.name}
+        isLoading={loading}
+        emptyTitle="Chưa có nhà trọ"
+        emptyDescription="Tạo nhà trọ đầu tiên để bắt đầu quản lý phòng."
+        emptyAction={<Link to="/owner/properties/new"><Button>Thêm nhà trọ</Button></Link>}
+      />
+      {!loading && properties.length > 0 && <Pagination meta={meta} onPageChange={setPage} />}
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => void confirmDelete()}
+        title="Ngừng nhà trọ?"
+        description={`Nhà trọ “${pendingDelete?.name ?? ''}” sẽ không còn hiển thị công khai. Dữ liệu lịch sử được giữ lại.`}
+        confirmLabel="Ngừng nhà trọ"
+        isLoading={deleting}
+      />
+    </div>
   );
 }
-

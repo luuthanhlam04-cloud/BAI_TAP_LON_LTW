@@ -68,11 +68,20 @@ const PropertyListPage = lazy(() =>
 const PropertyFormPage = lazy(() =>
   import('../pages/owner/PropertyFormPage').then((m) => ({ default: m.default }))
 );
+const PropertyDetailPage = lazy(() =>
+  import('../pages/owner/PropertyDetailPage').then((m) => ({ default: m.default }))
+);
 const RoomListPage = lazy(() =>
   import('../pages/owner/RoomListPage').then((m) => ({ default: m.default }))
 );
 const RoomFormPage = lazy(() =>
   import('../pages/owner/RoomFormPage').then((m) => ({ default: m.default }))
+);
+const RoomDetailPage = lazy(() =>
+  import('../pages/owner/RoomDetailPage').then((m) => ({ default: m.default }))
+);
+const ContactRequestListPage = lazy(() =>
+  import('../pages/owner/ContactRequestListPage').then((m) => ({ default: m.default }))
 );
 const PublicRoomListPage = lazy(() =>
   import('../pages/public/PublicRoomListPage').then((m) => ({ default: m.default }))
@@ -159,6 +168,10 @@ export function AppRouter() {
               />
               <Route
                 path={ROUTES.OWNER_PROPERTY_DETAIL}
+                element={<PropertyDetailPage />}
+              />
+              <Route
+                path={ROUTES.OWNER_PROPERTY_EDIT}
                 element={<PropertyFormPage />}
               />
               <Route
@@ -171,6 +184,10 @@ export function AppRouter() {
               />
               <Route
                 path={ROUTES.OWNER_ROOM_DETAIL}
+                element={<RoomDetailPage />}
+              />
+              <Route
+                path={ROUTES.OWNER_ROOM_EDIT}
                 element={<RoomFormPage />}
               />
 
@@ -220,14 +237,7 @@ export function AppRouter() {
               />
               <Route
                 path={ROUTES.OWNER_CONTACTS}
-                element={
-                  <ModulePlaceholderPage
-                    title="Yêu cầu liên hệ từ khách"
-                    moduleOwner="Thành viên 3 / 6 — Contact Requests"
-                    handbookSection="§15.10 & §8.8"
-                    description="Danh sách khách tìm phòng để lại thông tin liên hệ."
-                  />
-                }
+                element={<ContactRequestListPage />}
               />
             </Route>
           </Route>

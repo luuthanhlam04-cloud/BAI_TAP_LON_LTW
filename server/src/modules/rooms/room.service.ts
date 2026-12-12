@@ -186,7 +186,16 @@ export async function listPublicRooms(query: PublicRoomQuery) {
     status: 'AVAILABLE',
     propertyId: { $in: activeProperties },
   };
-  if (query.propertyId) filter.propertyId = query.propertyId;
+  if (query.propertyId) {
+    const propertyId = query.propertyId.toLowerCase();
+    if (!activeProperties.some((id) => String(id).toLowerCase() === propertyId)) {
+      return {
+        items: [],
+        meta: buildPaginationMeta(query.page, query.limit, 0),
+      };
+    }
+    filter.propertyId = { $in: activeProperties, $eq: propertyId };
+  }
   if (query.minPrice !== undefined || query.maxPrice !== undefined) {
     filter.rentPrice = {};
     if (query.minPrice !== undefined) (filter.rentPrice as Record<string, number>).$gte = query.minPrice;

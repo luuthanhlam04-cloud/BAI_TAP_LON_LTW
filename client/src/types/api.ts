@@ -25,3 +25,8 @@ export interface ApiErrorResponse {
     details?: ApiErrorDetail[];
   };
 }
+
+export interface UploadedImage {
+  url: string;
+  publicId: string;
+}

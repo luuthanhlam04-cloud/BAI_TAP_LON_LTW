@@ -85,7 +85,7 @@ roomSchema.index({ propertyId: 1 });
 roomSchema.index({ status: 1, rentPrice: 1 });
 roomSchema.index(
   { propertyId: 1, name: 1 },
-  { unique: true, collation: { locale: 'en', strength: 2 } }
+  { unique: true }
 );
 
 export const RoomModel: Model<IRoom> =

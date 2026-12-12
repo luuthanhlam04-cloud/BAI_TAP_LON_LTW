@@ -1,196 +1,148 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { Pagination } from '../../components/common/Pagination';
+import { Table, type TableColumn } from '../../components/common/Table';
+import { PageHeader } from '../../components/layout/PageHeader';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { Select } from '../../components/ui/Select';
+import { StatusLabel } from '../../components/common/StatusLabel';
+import { propertyService, type Property } from '../../services/propertyService';
+import { roomService, type Room } from '../../services/roomService';
+import type { PaginationMeta } from '../../types/api';
+import { formatNumberVN, formatVnd, getApiErrorMessage } from '../../utils/format';
 
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  roomService,
-  propertyService,
-  type Room,
-  type Property,
-} from "../../services/propertyRoomService";
-import { Pagination } from "../../components/common/Pagination";
-import type { PaginationMeta } from "../../types/api";
+const EMPTY_META: PaginationMeta = { page: 1, limit: 10, total: 0, totalPages: 0 };
 
 export default function RoomListPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
-  const [propertyId, setPropertyId] = useState("");
-  const [status, setStatus] = useState("");
+  const [propertyId, setPropertyId] = useState('');
+  const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [page, setPage] = useState(1);
-  const [meta, setMeta] = useState<PaginationMeta>({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
-  });
+  const [meta, setMeta] = useState<PaginationMeta>(EMPTY_META);
+  const [pendingDelete, setPendingDelete] = useState<Room | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
-
+      setError('');
       const [roomResult, propertyData] = await Promise.all([
         roomService.getPage({
           propertyId: propertyId || undefined,
-          status: status
-            ? (status as "AVAILABLE" | "OCCUPIED")
-            : undefined,
+          status: status ? status as 'AVAILABLE' | 'OCCUPIED' : undefined,
           page,
           limit: 10,
         }),
         propertyService.getAll(),
       ]);
-
       setRooms(roomResult.items);
       if (roomResult.meta) setMeta(roomResult.meta);
       setProperties(propertyData);
-    } catch {
-      setError("Không thể tải danh sách phòng.");
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Không thể tải danh sách phòng.'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [propertyId, status, page]);
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm("Bạn có chắc muốn xóa phòng này?")) return;
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setError('');
     try {
-      await roomService.remove(id);
+      await roomService.remove(pendingDelete.id || pendingDelete._id || '');
+      setPendingDelete(null);
       await loadData();
-    } catch {
-      alert("Không thể xóa phòng. Phòng có thể đang có hợp đồng.");
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Không thể xóa phòng.'));
+    } finally {
+      setDeleting(false);
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, [propertyId, status, page]);
-
-  if (loading) return <p className="p-6">Đang tải dữ liệu...</p>;
-  if (error) return <p className="p-6 text-red-600">{error}</p>;
+  const columns: TableColumn<Room>[] = [
+    { key: 'property', header: 'Nhà trọ', render: (room) => typeof room.propertyId === 'object' ? room.propertyId.name : '—' },
+    { key: 'name', header: 'Tên phòng', render: (room) => <span className="font-medium">{room.name}</span> },
+    { key: 'area', header: 'Diện tích', className: 'text-right tabular-nums', render: (room) => `${formatNumberVN(room.area)} m²` },
+    { key: 'rent', header: 'Giá thuê', className: 'text-right tabular-nums', render: (room) => formatVnd(room.rentPrice) },
+    { key: 'status', header: 'Trạng thái', render: (room) => <StatusLabel status={room.status} /> },
+    {
+      key: 'actions',
+      header: 'Thao tác',
+      render: (room) => {
+        const id = room.id || room._id || '';
+        return (
+          <div className="flex items-center gap-3">
+            <Link to={`/owner/rooms/${id}`} className="font-medium text-teal-700 hover:underline dark:text-teal-400">Chi tiết</Link>
+            <Button size="sm" variant="ghost" onClick={() => setPendingDelete(room)}>Xóa</Button>
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
-    <main className="min-h-screen bg-gray-50 p-6">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">
-              Quản lý phòng
-            </h1>
-            <p className="mt-1 text-gray-500">
-              Danh sách phòng và tình trạng hiện tại
-            </p>
-          </div>
-
-          <Link
-            to="/owner/rooms/new"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-          >
-            + Thêm phòng
-          </Link>
-        </div>
-
-        <div className="mb-5 flex flex-wrap gap-3">
-          <select
-            value={propertyId}
-            onChange={(e) => {
-              setPage(1);
-              setPropertyId(e.target.value);
-            }}
-            className="rounded-lg border bg-white p-2"
-          >
-            <option value="">Tất cả nhà trọ</option>
-            {properties.map((property) => (
-              <option
-                key={property.id || property._id}
-                value={property.id || property._id}
-              >
-                {property.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={status}
-            onChange={(e) => {
-              setPage(1);
-              setStatus(e.target.value);
-            }}
-            className="rounded-lg border bg-white p-2"
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="AVAILABLE">Còn trống</option>
-            <option value="OCCUPIED">Đang thuê</option>
-          </select>
-        </div>
-
-        {rooms.length === 0 ? (
-          <div className="rounded-xl border bg-white p-10 text-center text-gray-500">
-            Không tìm thấy phòng phù hợp.
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-gray-100 text-gray-600">
-                <tr>
-                  <th className="p-4">Tên phòng</th>
-                  <th className="p-4">Diện tích</th>
-                  <th className="p-4">Giá thuê</th>
-                  <th className="p-4">Trạng thái</th>
-                  <th className="p-4">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rooms.map((room) => {
-                  const id = room.id || room._id || "";
-                  return (
-                    <tr key={id} className="border-t">
-                      <td className="p-4 font-medium">{room.name}</td>
-                      <td className="p-4">{room.area} m²</td>
-                      <td className="p-4">
-                        {room.rentPrice.toLocaleString("vi-VN")} đ
-                      </td>
-                      <td className="p-4">
-                        <span
-                          className={
-                            room.status === "AVAILABLE"
-                              ? "rounded-full bg-green-100 px-3 py-1 text-green-700"
-                              : "rounded-full bg-orange-100 px-3 py-1 text-orange-700"
-                          }
-                        >
-                          {room.status === "AVAILABLE"
-                            ? "Còn trống"
-                            : "Đang thuê"}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-3">
-                          <Link
-                            to={`/owner/rooms/${id}`}
-                            className="text-blue-600 hover:underline"
-                          >
-                            Chi tiết
-                          </Link>
-                          <button
-                            onClick={() => handleDelete(id)}
-                            className="text-red-600 hover:underline"
-                          >
-                            Xóa
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <div className="px-4">
-              <Pagination meta={meta} onPageChange={setPage} />
-            </div>
-          </div>
-        )}
+    <div>
+      <PageHeader
+        title="Quản lý phòng"
+        subtitle="Danh sách phòng, nhà trọ và tình trạng hiện tại."
+        action={<Link to="/owner/rooms/new"><Button>Thêm phòng</Button></Link>}
+      />
+      {error && <Alert variant="danger" className="mb-5">{error}</Alert>}
+      <div className="mb-5 grid gap-3 sm:grid-cols-2">
+        <Select
+          value={propertyId}
+          onChange={(event) => {
+            setPage(1);
+            setPropertyId(event.target.value);
+          }}
+          options={properties.map((property) => ({
+            value: property.id || property._id || '',
+            label: property.name,
+          }))}
+          placeholder="Tất cả nhà trọ"
+        />
+        <Select
+          value={status}
+          onChange={(event) => {
+            setPage(1);
+            setStatus(event.target.value);
+          }}
+          options={[
+            { value: 'AVAILABLE', label: 'Còn trống' },
+            { value: 'OCCUPIED', label: 'Đang thuê' },
+          ]}
+          placeholder="Tất cả trạng thái"
+        />
       </div>
-    </main>
+      <Table
+        columns={columns}
+        data={rooms}
+        rowKey={(room) => room.id || room._id || room.name}
+        isLoading={loading}
+        emptyTitle="Không tìm thấy phòng"
+        emptyDescription="Thay đổi bộ lọc hoặc tạo phòng mới."
+        emptyAction={<Link to="/owner/rooms/new"><Button>Thêm phòng</Button></Link>}
+      />
+      {!loading && rooms.length > 0 && <Pagination meta={meta} onPageChange={setPage} />}
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => void confirmDelete()}
+        title="Xóa phòng?"
+        description={`Bạn có chắc muốn xóa phòng “${pendingDelete?.name ?? ''}”? Không thể xóa phòng có hợp đồng hoặc hóa đơn lịch sử.`}
+        confirmLabel="Xóa phòng"
+        isLoading={deleting}
+      />
+    </div>
   );
 }

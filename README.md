@@ -26,7 +26,7 @@ BAI_TAP_LON_LTW/
 │       ├── layouts/         # PublicLayout, OwnerLayout, TenantLayout (<Outlet />)
 │       ├── pages/           # auth, public, owner (contracts hoàn chỉnh), tenant
 │       ├── routes/          # AppRouter, ProtectedRoute
-│       ├── services/        # apiClient (Axios), contractService
+│       ├── services/        # apiClient, propertyService, roomService, publicRoomService, contactRequestService, contractService
 │       ├── store/           # Redux Toolkit store & slices/contractSlice
 │       ├── types/
 │       └── utils/           # VND & Asia/Ho_Chi_Minh formatters
@@ -38,8 +38,9 @@ BAI_TAP_LON_LTW/
 │       ├── middlewares/     # auth.ts, validate.ts, errorHandler.ts, notFound.ts
 │       ├── modules/
 │       │   ├── users/       # User model (§11.1)
-│       │   ├── properties/  # Property model (§11.2)
-│       │   ├── rooms/       # Room model (§11.3)
+│       │   ├── properties/  # Property CRUD, upload and ownership checks (§11.2)
+│       │   ├── rooms/       # Room CRUD, public listing and upload (§11.3)
+│       │   ├── contact-requests/ # Guest contact requests and owner-scoped listing (§8.8)
 │       │   ├── meter-readings/ # MeterReading model (§11.5)
 │       │   └── contracts/   # Contract Management FULL (model, validation, service, controller, route, tests)
 │       ├── types/

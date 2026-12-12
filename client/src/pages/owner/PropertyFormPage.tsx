@@ -1,170 +1,172 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useNavigate, useParams } from 'react-router-dom';
+import { z } from 'zod';
+import { FormField } from '../../components/forms/FormField';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { Card, CardBody } from '../../components/ui/Card';
+import { Input } from '../../components/ui/Input';
+import { Textarea } from '../../components/ui/Textarea';
+import { PageHeader } from '../../components/layout/PageHeader';
+import { propertyService } from '../../services/propertyService';
+import type { UploadedImage } from '../../types/api';
+import { getApiErrorMessage } from '../../utils/format';
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { propertyService } from "../../services/propertyRoomService";
+const propertySchema = z.object({
+  name: z.string().trim().min(1, 'Vui lòng nhập tên nhà trọ').max(150),
+  address: z.string().trim().min(1, 'Vui lòng nhập địa chỉ').max(300),
+  description: z.string().trim().max(2000, 'Mô tả tối đa 2000 ký tự'),
+});
 
-function PropertyFormPage() {
+type PropertyFormValues = z.infer<typeof propertySchema>;
+
+export default function PropertyFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const isEdit = Boolean(id);
-
-  const [form, setForm] = useState({
-    name: "",
-    address: "",
-    description: "",
-    images: [] as string[],
-  });
-
+  const [images, setImages] = useState<string[]>([]);
+  const [newUploads, setNewUploads] = useState<UploadedImage[]>([]);
   const [loading, setLoading] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [error, setError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(isEdit);
+  const [pageError, setPageError] = useState('');
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<PropertyFormValues>({
+    resolver: zodResolver(propertySchema),
+    defaultValues: { name: '', address: '', description: '' },
+  });
 
   useEffect(() => {
     if (!id) return;
-
     propertyService.getById(id)
       .then((property) => {
-        setForm({
+        reset({
           name: property.name,
           address: property.address,
-          description: property.description || "",
-          images: property.images || [],
+          description: property.description ?? '',
         });
+        setImages(property.images ?? []);
       })
-      .catch(() => setError("Không thể tải thông tin nhà trọ."));
-  }, [id]);
+      .catch((error: unknown) => setPageError(getApiErrorMessage(error, 'Không thể tải thông tin nhà trọ.')))
+      .finally(() => setInitialLoading(false));
+  }, [id, reset]);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
+  const cleanupNewUploads = async (assets: UploadedImage[]) => {
+    const ids = assets.map((asset) => asset.publicId);
+    if (ids.length > 0) await propertyService.cleanupImages(ids);
+  };
 
-    if (!form.name.trim() || !form.address.trim()) {
-      setError("Vui lòng nhập tên và địa chỉ nhà trọ.");
-      return;
-    }
-
+  const onSubmit = handleSubmit(async (values) => {
+    setPageError('');
+    setLoading(true);
     try {
-      setLoading(true);
+      const payload = {
+        ...values,
+        images,
+      };
+      if (id) await propertyService.update(id, payload);
+      else await propertyService.create(payload);
 
-      if (id) {
-        await propertyService.update(id, form);
-      } else {
-        await propertyService.create(form);
+      setNewUploads([]);
+      navigate('/owner/properties');
+    } catch (error) {
+      let cleanupMessage = '';
+      try {
+        await cleanupNewUploads(newUploads);
+        setNewUploads([]);
+      } catch (cleanupError) {
+        cleanupMessage = ` Ảnh tải lên chưa được dọn sạch: ${getApiErrorMessage(cleanupError)}.`;
       }
-
-      navigate("/owner/properties");
-    } catch {
-      setError("Không thể lưu nhà trọ. Vui lòng thử lại.");
+      setPageError(`${getApiErrorMessage(error, 'Không thể lưu nhà trọ. Vui lòng thử lại.')}${cleanupMessage}`);
     } finally {
       setLoading(false);
     }
-  };
+  });
 
-  const handleImageUpload = async (file: File | undefined) => {
-    if (!file) return;
-    if (form.images.length >= 5) {
-      setError("Tối đa 5 hình ảnh.");
+  const handleImageUpload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const selected = Array.from(files);
+    if (selected.length + images.length > 5) {
+      setPageError('Tổng số hình ảnh tối đa là 5.');
       return;
     }
+    setUploading(true);
+    setPageError('');
     try {
-      setUploadingImage(true);
-      setError("");
-      const uploaded = await propertyService.uploadImage(file);
-      setForm((current) => ({ ...current, images: [...current.images, uploaded.url] }));
-    } catch {
-      setError("Không thể tải hình ảnh lên. Kiểm tra cấu hình Cloudinary.");
+      const uploaded = await propertyService.uploadImages(selected);
+      setImages((current) => [...current, ...uploaded.map((asset) => asset.url)]);
+      setNewUploads((current) => [...current, ...uploaded]);
+    } catch (error) {
+      setPageError(getApiErrorMessage(error, 'Không thể tải hình ảnh lên.'));
     } finally {
-      setUploadingImage(false);
+      setUploading(false);
     }
   };
 
+  const removeImage = (url: string) => {
+    setImages((current) => current.filter((image) => image !== url));
+  };
+
+  if (initialLoading) return <p className="py-12 text-center text-sm text-zinc-500">Đang tải dữ liệu...</p>;
+
   return (
-    <div style={{ maxWidth: 650, margin: "30px auto", padding: 20 }}>
-      <h2>{isEdit ? "Chỉnh sửa nhà trọ" : "Thêm nhà trọ"}</h2>
-
-      {error && <p style={{ color: "red" }}>{error}</p>}
-
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label>Tên nhà trọ</label>
-          <input
-            style={{ display: "block", width: "100%", padding: 10, margin: "8px 0 16px" }}
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder="Nhập tên nhà trọ"
-          />
-        </div>
-
-        <div>
-          <label>Địa chỉ</label>
-          <input
-            style={{ display: "block", width: "100%", padding: 10, margin: "8px 0 16px" }}
-            value={form.address}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
-            placeholder="Nhập địa chỉ"
-          />
-        </div>
-
-        <div>
-          <label>Mô tả</label>
-          <textarea
-            style={{ display: "block", width: "100%", padding: 10, margin: "8px 0 16px" }}
-            rows={4}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="Mô tả nhà trọ"
-          />
-        </div>
-
-        <div>
-          <label>Hình ảnh (tối đa 5)</label>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={uploadingImage || form.images.length >= 5}
-            style={{ display: "block", margin: "8px 0" }}
-            onChange={(event) => void handleImageUpload(event.target.files?.[0])}
-          />
-          {uploadingImage && <p>Đang tải hình ảnh...</p>}
-          {form.images.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
-              {form.images.map((url) => (
-                <div key={url} style={{ width: 120 }}>
-                  <img
-                    src={url}
-                    alt="Hình nhà trọ"
-                    style={{ width: 120, height: 80, objectFit: "cover", borderRadius: 6 }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setForm((current) => ({
-                      ...current,
-                      images: current.images.filter((image) => image !== url),
-                    }))}
-                    style={{ marginTop: 4 }}
-                  >
-                    Xóa
-                  </button>
-                </div>
-              ))}
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        title={isEdit ? 'Chỉnh sửa nhà trọ' : 'Thêm nhà trọ'}
+        subtitle="Cập nhật thông tin nhà trọ và hình ảnh."
+        backTo="/owner/properties"
+        backLabel="Danh sách nhà trọ"
+      />
+      {pageError && <Alert variant="danger" className="mb-5">{pageError}</Alert>}
+      <form onSubmit={onSubmit} noValidate>
+        <Card>
+          <CardBody className="space-y-5">
+            <FormField label="Tên nhà trọ" htmlFor="property-name" required error={errors.name?.message}>
+              <Input id="property-name" {...register('name')} hasError={Boolean(errors.name)} />
+            </FormField>
+            <FormField label="Địa chỉ" htmlFor="property-address" required error={errors.address?.message}>
+              <Input id="property-address" {...register('address')} hasError={Boolean(errors.address)} />
+            </FormField>
+            <FormField label="Mô tả" htmlFor="property-description" error={errors.description?.message}>
+              <Textarea id="property-description" rows={4} {...register('description')} hasError={Boolean(errors.description)} />
+            </FormField>
+            <FormField label="Hình ảnh" htmlFor="property-images" helperText="JPG, PNG hoặc WebP; tối đa 5 ảnh, 5 MB mỗi ảnh.">
+              <Input
+                id="property-images"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                disabled={uploading || images.length >= 5}
+                onChange={(event) => {
+                  void handleImageUpload(event.target.files);
+                  event.target.value = '';
+                }}
+              />
+              {uploading && <p className="text-xs text-zinc-500">Đang tải ảnh lên...</p>}
+            </FormField>
+            {images.length > 0 && (
+              <div className="flex flex-wrap gap-3">
+                {images.map((url) => (
+                  <div key={url} className="w-28">
+                    <img src={url} alt="Ảnh nhà trọ" className="h-20 w-28 rounded-lg object-cover" />
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeImage(url)}>Xóa ảnh</Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end gap-3 border-t border-stone-200 pt-5 dark:border-zinc-800">
+              <Button type="button" variant="outline" onClick={() => navigate('/owner/properties')}>Hủy</Button>
+              <Button type="submit" isLoading={loading} disabled={uploading}>Lưu nhà trọ</Button>
             </div>
-          )}
-        </div>
-
-        <button type="submit" disabled={loading}>
-          {loading ? "Đang lưu..." : "Lưu nhà trọ"}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate("/owner/properties")}
-          style={{ marginLeft: 10 }}
-        >
-          Hủy
-        </button>
+          </CardBody>
+        </Card>
       </form>
     </div>
   );
 }
-
-export default PropertyFormPage;
